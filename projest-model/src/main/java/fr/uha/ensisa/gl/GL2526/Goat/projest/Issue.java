@@ -1,14 +1,18 @@
 package fr.uha.ensisa.gl.GL2526.Goat.projest;
 
 public class Issue {
+    private static long nextId = 1;
     private long id;
     private String name;
 
     // Constructeur par défaut
-    public Issue() {}
+    public Issue() {
+        this.id = nextId++;
+    }
 
     // NOUVEAU : Constructeur qui accepte le nom/titre (pour que le test compile)
     public Issue(String name) {
+        this.id = nextId++;
         this.name = name;
     }
 
