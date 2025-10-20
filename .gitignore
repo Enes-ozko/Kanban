@@ -1,7 +1,12 @@
+# Fichiers de compilation et cibles (Maven/Gradle)
 target/
+/target/
+build/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+!**/src/main/**/build/
+!**/src/test/**/build/
 .kotlin
 
 ### IntelliJ IDEA ###
@@ -9,11 +14,13 @@ target/
 .idea/jarRepositories.xml
 .idea/compiler.xml
 .idea/libraries/
+.idea
 *.iws
 *.iml
 *.ipr
 
 ### Eclipse ###
+### STS ###
 .apt_generated
 .classpath
 .factorypath
@@ -27,10 +34,12 @@ target/
 /nbbuild/
 /dist/
 /nbdist/
+/build/
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
 /.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
 
 ### VS Code ###
 .vscode/
