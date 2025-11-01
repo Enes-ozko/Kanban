@@ -37,4 +37,8 @@ public class Issue {
     public String getTitle() {
         return this.name;
     }
+
+    void setTitle(String title) {
+        this.name = title;
+    }
 }
