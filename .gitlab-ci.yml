@@ -1,8 +1,6 @@
-# Utilise une image Docker avec Maven et Java 21
 image: maven:3-eclipse-temurin-21-alpine
-# Script exécuté avant chaque job
+
 before_script:
-  # Crée un fichier settings.xml pour utiliser le proxy Maven de l'ENSISA
   - echo '<settings
     xmlns="http://maven.apache.org/SETTINGS/1.0.0"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -18,22 +16,18 @@ before_script:
     </mirrors>
     </settings>' > settings.xml
 
-# Variables réutilisables
 variables:
-  # Options Maven: mode batch, utilise notre settings.xml, et un cache local 'libs'
   MAVEN_CLI_OPTS: "--batch-mode -s settings.xml -Dmaven.repo.local=libs"
 
-# Dossiers à mettre en cache entre les jobs
 cache:
   key: default-cache
   paths:
     - "libs"
     - "**/target"
 
-# Définition des étapes (stages) du pipeline
 stages:
   - build
-  - test
+  - test # On garde 2 stages pour l'instant
 
 # --- Job 1: Compilation ---
 compile:
@@ -41,14 +35,26 @@ compile:
   script:
     - mvn $MAVEN_CLI_OPTS clean compile
 
-# --- Job 2: Tests ---
-test:
+# --- Job 2: Tests Unitaires + Couverture (Jacoco) ---
+unit-test:
   stage: test
   script:
-    - mvn $MAVEN_CLI_OPTS test
+    # On lance 'verify' pour déclencher le 'check' Jacoco
+    - mvn $MAVEN_CLI_OPTS verify
   artifacts:
-    paths:
-      - "**/target/surefire-reports/*"
     reports:
       junit:
-        - "**/target/surefire-reports/TEST-*.xml" # <--- CORRIGÉ
+        - "**/target/surefire-reports/TEST-*.xml"
+    # On publie le rapport HTML de Jacoco
+    paths:
+      - "**/target/site/jacoco/**"
+
+# --- Job 3: Analyse Statique (SpotBugs) ---
+static-analysis:
+  stage: test # Ce job tourne en parallèle de 'unit-test'
+  script:
+    - mvn $MAVEN_CLI_OPTS spotbugs:spotbugs
+  artifacts:
+    # On publie le rapport HTML de SpotBugs
+    paths:
+      - "**/target/spotbugsXml.xml"
