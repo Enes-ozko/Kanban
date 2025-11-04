@@ -35,7 +35,7 @@
 		</init-param>
 		<init-param>
 			<param-name>contextConfigLocation</param-name>
-			<param-value>fr.uha.ensisa.gl.GL2526.Goat</param-value>
+			<param-value>fr.uha.ensisa.gl.GL2526.Goat.projest.config.MvcConfiguration</param-value>
 		</init-param>
 		<load-on-startup>1</load-on-startup>
 	</servlet>

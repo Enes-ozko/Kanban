@@ -1,4 +1,4 @@
-package fr.uha.ensisa.gl.GL2526.Goat.it;
+package fr.uha.ensisa.gl.GL2526.Goat.projest.it;
 
 import static org.junit.jupiter.api.Assertions.*;
 
