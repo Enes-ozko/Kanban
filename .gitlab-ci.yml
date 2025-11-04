@@ -1,6 +1,5 @@
-# Utilise une image Docker avec Maven et Java 17
-image: maven:3-eclipse-temurin-17-alpine
-
+# Utilise une image Docker avec Maven et Java 21
+image: maven:3-eclipse-temurin-21-alpine
 # Script exécuté avant chaque job
 before_script:
   # Crée un fichier settings.xml pour utiliser le proxy Maven de l'ENSISA
@@ -52,4 +51,4 @@ test:
       - "**/target/surefire-reports/*"
     reports:
       junit:
-        - "**/target/surefire-reports/TEST-*.xml"
+        - "**/target/surefire-reports/TEST-*.xml" # <--- CORRIGÉ
