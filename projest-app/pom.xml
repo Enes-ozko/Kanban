@@ -2,33 +2,37 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- 1. LIEN AU PARENT -->
+    <!-- 1. LIEN AU PARENT (Hérite de la version et du groupId) -->
     <parent>
         <artifactId>projest-gl</artifactId>
         <groupId>fr.uha.ensisa.gl.GL2526.Goat</groupId>
         <version>1.0-SNAPSHOT</version>
     </parent>
 
+    <!-- 2. IDENTIFICATION DU MODULE (C'est cette ligne qui corrige tout) -->
     <artifactId>projest-app</artifactId>
     <packaging>war</packaging>
 
     <properties>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Les propriétés Java sont maintenant héritées du parent (Java 21) -->
         <servlet.port>8080</servlet.port>
         <jetty.stop.port>9000</jetty.stop.port>
-        <spring.version>6.1.13</spring.version> <!-- Spring 6 compatible Java 21 -->
+        <spring.version>6.1.10</spring.version> <!-- Version Spring 6 compatible Java 21 -->
     </properties>
 
     <dependencies>
-        <!-- 2. DÉPENDANCES À TON PROJET (Page 14) -->
+        <!-- ====================================================== -->
+        <!-- == DÉPENDANCES DE TON PROJET (Page 14) ================ -->
+        <!-- ====================================================== -->
         <dependency>
             <groupId>${project.groupId}</groupId>
             <artifactId>projest-repo-mem</artifactId>
             <version>${project.version}</version>
         </dependency>
 
-        <!-- Spring core & mvc -->
+        <!-- ====================================================== -->
+        <!-- == DÉPENDANCES SPRING (de l'archétype) ================ -->
+        <!-- ====================================================== -->
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-context</artifactId>
@@ -74,8 +78,12 @@
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-            <version>2.17.2</version>
+            <version>2.17.1</version>
         </dependency>
+
+        <!-- ====================================================== -->
+        <!-- == DÉPENDANCES DE TEST (CE QUI CORRIGE TES ERREURS) ==== -->
+        <!-- ====================================================== -->
 
         <!-- JUnit (version héritée du parent) -->
         <dependency>
@@ -84,51 +92,45 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- 3. DÉPENDANCES DE TEST (Page 15 & 19) -->
-
-        <!-- Selenium (Page 15) -->
+        <!-- Selenium (Page 15) [cite: 455-460] -->
         <dependency>
             <groupId>org.seleniumhq.selenium</groupId>
             <artifactId>selenium-java</artifactId>
-            <version>4.23.0</version>
-            <scope>test</scope>
-        </dependency>
-        <!-- WebDriverManager (Page 15) -->
-        <dependency>
-            <groupId>io.github.bonigarcia</groupId>
-            <artifactId>webdrivermanager</artifactId>
-            <version>5.9.1</version>
+            <version>4.21.0</version>
             <scope>test</scope>
         </dependency>
 
-        <!-- Mockito (Page 19) -->
+        <!-- WebDriverManager (Page 15) [cite: 462-466] -->
+        <dependency>
+            <groupId>io.github.bonigarcia</groupId>
+            <artifactId>webdrivermanager</artifactId>
+            <version>5.8.0</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Mockito (Page 19) [cite: 591-592] -->
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-core</artifactId>
             <version>5.12.0</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-junit-jupiter</artifactId>
+            <version>5.12.0</version>
+            <scope>test</scope>
+        </dependency>
 
     </dependencies>
 
-    <repositories>
-        <repository>
-            <id>springsource-milestones</id>
-            <name>SpringSource Milestones Proxy</name>
-            <url>https://oss.sonatype.org/content/repositories/springsource-milestones</url>
-        </repository>
-    </repositories>
-
     <build>
-        <finalName>projest-app</finalName> <!-- J'ai fixé le nom ici -->
+        <finalName>projest-app</finalName>
         <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <parameters>true</parameters>
-                </configuration>
-            </plugin>
+            <!--
+              On supprime le <plugin> maven-compiler-plugin ici
+              car il est maintenant géré par le <pluginManagement> du PARENT
+            -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-war-plugin</artifactId>
@@ -168,10 +170,6 @@
                             <goal>start</goal>
                         </goals>
                         <configuration>
-                            <!--
-                              CORRECTION : On supprime la ligne conflictuelle
-                              <scanIntervalSeconds>0</scanIntervalSeconds>
-                            -->
                             <daemon>true</daemon>
                         </configuration>
                     </execution>
@@ -187,7 +185,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
-                <version>3.5.3</version>
+                <!-- La version est héritée du parent (pluginManagement) -->
                 <executions>
                     <execution>
                         <id>perform-it</id>
@@ -202,7 +200,7 @@
                                 </property>
                                 <property>
                                     <name>name</name>
-                                    <value>${project.artifactId}</value> <!-- Corrigé pour utiliser artifactId -->
+                                    <value>${project.artifactId}</value>
                                 </property>
                             </systemProperties>
                         </configuration>
