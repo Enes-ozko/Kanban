@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <title>Issues List</title>
+</head>
+<body>
+<h1>Liste des Issues du Projet</h1>
+
+<ul id="issues">
+    <li th:each="issue: ${tests}"
+        th:id="${'issue_' + issue.id }">
+
+        [[${issue.name}]]
+    </li>
+</ul>
+
+<p>La base de données en mémoire contient [[${tests.size}]] Issues.</p>
+</body>
+</html>
