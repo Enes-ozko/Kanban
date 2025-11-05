@@ -5,9 +5,19 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
+import org.springframework.beans.factory.annotation.Autowired;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
 
 @Controller
 public class HomeController {
+
+    // ======================================================
+    // == LIGNE MANQUANTE (Page 17) [cite: 527-531] =========
+    // ======================================================
+    @Autowired
+    public RepoFactory repoFactory;
+    // ======================================================
+
 
     /**
      * C'est le "mapping" de la Page 14.

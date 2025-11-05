@@ -65,6 +65,7 @@ public class MvcConfiguration implements WebMvcConfigurer {
      */
     @Bean
     public RepoFactory getRepoFactory() {
+        // On utilise l'implémentation "en mémoire" de notre module projest-repo-mem
         return new RepoFactoryMem();
     }
 }

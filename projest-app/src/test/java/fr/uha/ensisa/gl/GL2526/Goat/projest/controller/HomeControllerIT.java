@@ -30,13 +30,13 @@ public class HomeControllerIT {
         host = System.getProperty("host", "localhost");
         port = System.getProperty("servlet.port", "8080");
 
-        WebDriverManager.chromedriver().setup();
+        // Force la version M1 (aarch64)
+        WebDriverManager.chromedriver().arch64().setup();
 
-        // Configuration pour faire tourner Chrome sans tête (plus rapide)
-        // Si tu veux VOIR le navigateur s'ouvrir, commente les 3 lignes 'options'
+        // Configuration pour un navigateur VISIBLE
         ChromeOptions options = new ChromeOptions();
-        options.addArguments("--headless"); // Mode sans interface graphique
-        options.addArguments("--disable-gpu"); // Nécessaire pour le mode headless
+        options.addArguments("--remote-allow-origins=*");
+        // On n'ajoute PAS --headless ici
 
         driver = new ChromeDriver(options);
     }
