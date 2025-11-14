@@ -1,219 +1,68 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- 1. LIEN AU PARENT (Hérite de la version et du groupId) -->
     <parent>
-        <artifactId>projest-gl</artifactId>
         <groupId>fr.uha.ensisa.gl.GL2526.Goat</groupId>
+        <artifactId>projest-gl</artifactId>
         <version>1.0-SNAPSHOT</version>
+        <relativePath>..</relativePath>
     </parent>
 
-    <!-- 2. IDENTIFICATION DU MODULE (C'est cette ligne qui corrige tout) -->
     <artifactId>projest-app</artifactId>
-    <packaging>war</packaging>
-
-    <properties>
-        <!-- Les propriétés Java sont maintenant héritées du parent (Java 21) -->
-        <servlet.port>8080</servlet.port>
-        <jetty.stop.port>9000</jetty.stop.port>
-        <spring.version>6.1.10</spring.version> <!-- Version Spring 6 compatible Java 21 -->
-    </properties>
+    <name>projest-app</name>
+    <packaging>jar</packaging>
 
     <dependencies>
-        <!-- ====================================================== -->
-        <!-- == DÉPENDANCES DE TON PROJET (Page 14) ================ -->
-        <!-- ====================================================== -->
         <dependency>
-            <groupId>${project.groupId}</groupId>
-            <artifactId>projest-repo-mem</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-
-        <!-- ====================================================== -->
-        <!-- == DÉPENDANCES SPRING (de l'archétype) ================ -->
-        <!-- ====================================================== -->
-        <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-context</artifactId>
-            <version>${spring.version}</version>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
         </dependency>
         <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-webmvc</artifactId>
-            <version>${spring.version}</version>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
-
-        <!-- CGLib for @Configuration -->
         <dependency>
-            <groupId>cglib</groupId>
-            <artifactId>cglib-nodep</artifactId>
-            <version>3.3.0</version>
-            <scope>runtime</scope>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-thymeleaf</artifactId>
         </dependency>
-
-        <!-- Servlet Spec -->
         <dependency>
-            <groupId>javax.servlet</groupId>
-            <artifactId>javax.servlet-api</artifactId>
-            <version>4.0.1</version>
-            <scope>provided</scope>
-        </dependency>
-
-        <!-- Thymeleaf -->
-        <dependency>
-            <groupId>org.thymeleaf</groupId>
-            <artifactId>thymeleaf-spring6</artifactId>
-            <version>3.1.2.RELEASE</version>
-        </dependency>
-
-        <!-- JSR-330 for @Inject -->
-        <dependency>
-            <groupId>javax.inject</groupId>
-            <artifactId>javax.inject</artifactId>
-            <version>1</version>
-        </dependency>
-
-        <!-- Jackson JSON Mapper -->
-        <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-            <version>2.17.1</version>
-        </dependency>
-
-        <!-- ====================================================== -->
-        <!-- == DÉPENDANCES DE TEST (CE QUI CORRIGE TES ERREURS) ==== -->
-        <!-- ====================================================== -->
-
-        <!-- JUnit (version héritée du parent) -->
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter-engine</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
 
-        <!-- Selenium (Page 15) [cite: 455-460] -->
         <dependency>
             <groupId>org.seleniumhq.selenium</groupId>
             <artifactId>selenium-java</artifactId>
-            <version>4.21.0</version>
             <scope>test</scope>
         </dependency>
 
-        <!-- WebDriverManager (Page 15) [cite: 462-466] -->
         <dependency>
             <groupId>io.github.bonigarcia</groupId>
             <artifactId>webdrivermanager</artifactId>
-            <version>5.8.0</version>
             <scope>test</scope>
         </dependency>
 
-        <!-- Mockito (Page 19) [cite: 591-592] -->
         <dependency>
-            <groupId>org.mockito</groupId>
-            <artifactId>mockito-core</artifactId>
-            <version>5.12.0</version>
-            <scope>test</scope>
+            <groupId>fr.uha.ensisa.gl.GL2526.Goat</groupId>
+            <artifactId>projest-repo-mem</artifactId>
+            <version>${project.version}</version>
         </dependency>
-        <dependency>
-            <groupId>org.mockito</groupId>
-            <artifactId>mockito-junit-jupiter</artifactId>
-            <version>5.12.0</version>
-            <scope>test</scope>
-        </dependency>
-
     </dependencies>
 
     <build>
-        <finalName>projest-app</finalName>
         <plugins>
-            <!--
-              On supprime le <plugin> maven-compiler-plugin ici
-              car il est maintenant géré par le <pluginManagement> du PARENT
-            -->
             <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-war-plugin</artifactId>
-                <version>3.4.0</version>
-            </plugin>
-            <plugin>
-                <groupId>org.eclipse.jetty</groupId>
-                <artifactId>jetty-maven-plugin</artifactId>
-                <version>11.0.25</version>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <httpConnector>
-                        <port>${servlet.port}</port>
-                    </httpConnector>
-                    <stopKey>quit</stopKey>
-                    <stopPort>${jetty.stop.port}</stopPort>
-                    <webApp>
-                        <contextPath>/</contextPath>
-                    </webApp>
-                    <scan>5</scan> <!-- On garde cette ligne -->
-                    <scanTargetPatterns>
-                        <scanTargetPattern>
-                            <directory>src/main/webapp/WEB-INF</directory>
-                            <includes>
-                                <include>**/*.html</include>
-                            </includes>
-                            <excludes>
-                                <include>**/*.properties</include>
-                            </excludes>
-                        </scanTargetPattern>
-                    </scanTargetPatterns>
+                    <mainClass>fr.uha.ensisa.gl.GL2526.Goat.projest.ProjestApplication</mainClass>
                 </configuration>
-                <executions>
-                    <execution>
-                        <id>start-it</id>
-                        <phase>pre-integration-test</phase>
-                        <goals>
-                            <goal>start</goal>
-                        </goals>
-                        <configuration>
-                            <daemon>true</daemon>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>stop-it</id>
-                        <phase>post-integration-test</phase>
-                        <goals>
-                            <goal>stop</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-failsafe-plugin</artifactId>
-                <!-- La version est héritée du parent (pluginManagement) -->
-                <executions>
-                    <execution>
-                        <id>perform-it</id>
-                        <goals>
-                            <goal>integration-test</goal>
-                        </goals>
-                        <configuration>
-                            <systemProperties>
-                                <property>
-                                    <name>servlet.port</name>
-                                    <value>${servlet.port}</value>
-                                </property>
-                                <property>
-                                    <name>name</name>
-                                    <value>${project.artifactId}</value>
-                                </property>
-                            </systemProperties>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>verify-it</id>
-                        <goals>
-                            <goal>verify</goal>
-                        </goals>
-                    </execution>
-                </executions>
             </plugin>
         </plugins>
     </build>
-</project>
 
+</project>
