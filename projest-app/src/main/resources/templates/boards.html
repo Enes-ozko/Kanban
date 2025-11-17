@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Boards</title>
+</head>
+<body>
+<h1>Project Boards</h1>
+
+<form th:action="@{/boards}" method="post">
+    <label for="boardName">Board name</label><br>
+    <input id="boardName" name="name" type="text" placeholder="Sprint board" required><br><br>
+
+    <label for="boardDescription">Description</label><br>
+    <textarea id="boardDescription" name="description" placeholder="Optional details"></textarea><br><br>
+
+    <button type="submit">Create board</button>
+</form>
+
+<hr>
+
+<p>Total boards: [[${boards.size}]]</p>
+
+<ul>
+    <li th:each="board : ${boards}">
+        <strong th:text="${board.name}">Board name</strong><br>
+        <span>ID: </span><span th:text="${board.id}">1</span><br>
+        <span>Description: </span>
+        <span th:text="${board.description} ?: 'No description'">No description</span>
+    </li>
+</ul>
+</body>
+</html>
+

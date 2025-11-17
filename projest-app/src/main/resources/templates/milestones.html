@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Milestones</title>
+</head>
+<body>
+<h1>Milestones</h1>
+
+<form th:action="@{/milestones}" method="post">
+    <label for="milestoneName">Name</label><br>
+    <input type="text" id="milestoneName" name="name" placeholder="Release Alpha" required><br><br>
+
+    <label for="startDate">Start date</label><br>
+    <input type="date" id="startDate" name="startDate"><br><br>
+
+    <label for="endDate">End date</label><br>
+    <input type="date" id="endDate" name="endDate"><br><br>
+
+    <button type="submit">Create milestone</button>
+</form>
+
+<hr>
+
+<p>Total milestones: [[${milestones.size}]]</p>
+
+<ul>
+    <li th:each="milestone : ${milestones}">
+        <strong th:text="${milestone.name}">Milestone name</strong><br>
+        <span>ID: </span><span th:text="${milestone.id}">1</span><br>
+        <span>Start: </span><span th:text="${milestone.startDate} ?: 'N/A'">N/A</span><br>
+        <span>End: </span><span th:text="${milestone.endDate} ?: 'N/A'">N/A</span>
+    </li>
+</ul>
+</body>
+</html>
+

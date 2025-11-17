@@ -51,6 +51,11 @@
             <artifactId>projest-repo-mem</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>fr.uha.ensisa.gl.GL2526.Goat</groupId>
+            <artifactId>projest-model</artifactId>
+            <version>${project.version}</version>
+        </dependency>
     </dependencies>
 
     <build>

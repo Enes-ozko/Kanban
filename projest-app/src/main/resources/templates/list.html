@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <title>Issues List</title>
+</head>
+<body>
+<h1>Liste des Issues du Projet</h1>
+
+<form th:action="@{/create}" method="GET" accept-charset="UTF-8">
+    <label for="issueName">Nom de la nouvelle Issue :</label><br>
+    <input type="text" id="issueName" name="testName" placeholder="Ex: Faire le login" required><br>
+    <input type="submit" name="create" value="Créer l'Issue">
+</form>
+<hr/>
+
+<p>La base de données en mémoire contient [[${tests.size}]] Issues :</p>
+
+<ul id="issues">
+    <li th:each="issue: ${tests}"
+        th:id="${'issue_' + issue.id }">
+        ID [[${issue.id}]] : [[${issue.name}]]
+    </li>
+</ul>
+</body>
+</html>

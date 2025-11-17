@@ -16,4 +16,15 @@ public class IssueTest {
         // Vérifie que le titre est correctement initialisé
         assertEquals(expectedTitle, sut.getTitle());
     }
+
+    @Test
+    public void settersAndGettersWork() {
+        Issue issue = new Issue();
+        issue.setId(7L);
+        issue.setName("Refactor auth");
+
+        assertEquals(7L, issue.getId());
+        assertEquals("Refactor auth", issue.getName());
+        assertEquals("Refactor auth", issue.getTitle());
+    }
 }
