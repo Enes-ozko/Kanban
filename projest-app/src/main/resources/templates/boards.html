@@ -23,7 +23,9 @@
 
 <ul>
     <li th:each="board : ${boards}">
-        <strong th:text="${board.name}">Board name</strong><br>
+        <a th:href="@{'/boards/' + ${board.id}}">
+            <strong th:text="${board.name}">Board name</strong>
+        </a><br>
         <span>ID: </span><span th:text="${board.id}">1</span><br>
         <span>Description: </span>
         <span th:text="${board.description} ?: 'No description'">No description</span>

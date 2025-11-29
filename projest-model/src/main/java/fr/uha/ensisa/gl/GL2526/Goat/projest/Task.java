@@ -1,14 +1,19 @@
 package fr.uha.ensisa.gl.GL2526.Goat.projest;
 
-public class Issue {
+public class Task {
+    private static long nextId = 1;
+
     private long id;
     private String name;
 
     // Constructeur par défaut
-    public Issue() {}
+    public Task() {
+        this.id = nextId++;
+    }
 
-    // NOUVEAU : Constructeur qui accepte le nom/titre (pour que le test compile)
-    public Issue(String name) {
+    // Constructeur qui accepte le nom
+    public Task(String name) {
+        this();
         this.name = name;
     }
 
@@ -29,7 +34,7 @@ public class Issue {
         this.name = name;
     }
 
-    // NOUVEAU : getTitle() est une méthode simple qui retourne le 'name'
+    // Méthode pour obtenir le titre (alias pour name)
     public String getTitle() {
         return this.name;
     }

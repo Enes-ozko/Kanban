@@ -1,30 +1,39 @@
 package fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem;
 
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
-import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.IssueRepo;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.MilestoneRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.BoardRepo;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.TaskRepo;
+
+
 
 public class RepoFactoryMem implements RepoFactory {
-    // Le dépôt est un singleton, créé une seule fois [cite: 211]
-    public final IssueRepo issueRepo = new IssueRepoMem();
+    
+    public final StoryRepo storyRepo = new StoryRepoMem();
     public final MilestoneRepo milestoneRepo = new MilestoneRepoMem();
     public final BoardRepo boardRepo = new BoardRepoMem();
+    public final TaskRepo taskRepo = new TaskRepoMem();
 
     @Override
-    public IssueRepo getIssueRepo() {
-        // Retourne l'instance unique [cite: 212, 213]
-        return this.issueRepo;
+    public StoryRepo getStoryRepo() {
+       
+        return this.storyRepo;
     }
 
     @Override
     public MilestoneRepo getMilestoneRepo() {
-        // Retourne l'instance unique
+        
         return this.milestoneRepo;
     }
 
     @Override
     public BoardRepo getBoardRepo() {
         return this.boardRepo;
+    }
+
+    @Override
+    public TaskRepo getTaskRepo() {
+        return this.taskRepo;
     }
 }

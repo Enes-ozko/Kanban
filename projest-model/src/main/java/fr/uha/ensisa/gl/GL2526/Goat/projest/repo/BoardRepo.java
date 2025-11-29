@@ -11,4 +11,3 @@ public interface BoardRepo {
     Collection<Board> findAll();
     long count();
 }
-

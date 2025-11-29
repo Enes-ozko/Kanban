@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${board.name} + ' · Board'">Board</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 2rem;
+        }
+        .columns {
+            display: flex;
+            gap: 1rem;
+        }
+        .column {
+            flex: 1;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            padding: 1rem;
+            min-height: 200px;
+            background: #f9f9f9;
+        }
+        .column h3 {
+            margin-top: 0;
+        }
+        .story-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            min-height: 150px;
+        }
+        .story-card {
+            background: #fff;
+            border: 1px solid #bbb;
+            border-radius: 4px;
+            padding: 0.5rem 0.75rem;
+            cursor: grab;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+        }
+        .story-card.dragging {
+            opacity: 0.5;
+        }
+        .story-list.drag-over {
+            border: 2px dashed #0074d9;
+            border-radius: 4px;
+        }
+        .placeholder {
+            color: #777;
+            font-style: italic;
+        }
+        a.back {
+            display: inline-block;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body th:data-board-id="${board.id}">
+<a class="back" th:href="@{/boards}">&larr; Back to boards</a>
+<h1 th:text="${board.name}">Board name</h1>
+<p th:text="${board.description} ?: 'No description yet.'">Board description</p>
+<p>
+    <a th:href="@{'/boards/' + ${board.id} + '/stories/new'}">+ Create story</a>
+</p>
+
+<div class="columns">
+    <div class="column" th:each="entry : ${columnEntries}">
+        <h3 th:text="${entry.key.displayName}">Column</h3>
+        <div class="story-list" th:attr="data-column=${entry.key.name()}">
+            <div class="story-card"
+                 draggable="true"
+                 th:each="story : ${entry.value}"
+                 th:text="${story.name}"
+                 th:attr="data-story-id=${story.id}">
+            </div>
+            <p class="placeholder" th:if="${#lists.isEmpty(entry.value)}">No stories yet.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        let draggedId = null;
+        const boardId = document.body.dataset.boardId;
+        const syncPlaceholders = () => {
+            document.querySelectorAll('.story-list').forEach(list => {
+                const placeholder = list.querySelector('.placeholder');
+                if (!placeholder) {
+                    return;
+                }
+                if (list.querySelector('.story-card')) {
+                    placeholder.style.display = 'none';
+                } else {
+                    placeholder.style.display = 'block';
+                }
+            });
+        };
+
+        const cards = document.querySelectorAll('.story-card');
+        cards.forEach(card => {
+            card.addEventListener('dragstart', event => {
+                draggedId = card.dataset.storyId;
+                card.classList.add('dragging');
+                event.dataTransfer.effectAllowed = 'move';
+            });
+            card.addEventListener('dragend', () => {
+                card.classList.remove('dragging');
+            });
+        });
+
+        const lists = document.querySelectorAll('.story-list');
+        lists.forEach(list => {
+            list.addEventListener('dragover', event => {
+                event.preventDefault();
+                list.classList.add('drag-over');
+            });
+            list.addEventListener('dragleave', () => {
+                list.classList.remove('drag-over');
+            });
+            list.addEventListener('drop', event => {
+                event.preventDefault();
+                list.classList.remove('drag-over');
+                if (!draggedId) {
+                    return;
+                }
+                const card = document.querySelector(`[data-story-id="${draggedId}"]`);
+                if (card) {
+                    list.appendChild(card);
+                    syncPlaceholders();
+                    const column = list.dataset.column;
+                    fetch(`/boards/${boardId}/stories/${draggedId}/move`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded'
+                        },
+                        body: new URLSearchParams({column})
+                    }).catch(error => console.error('Failed to update story column', error));
+                }
+                draggedId = null;
+            });
+        });
+
+        syncPlaceholders();
+    });
+</script>
+</body>
+</html>
+
+

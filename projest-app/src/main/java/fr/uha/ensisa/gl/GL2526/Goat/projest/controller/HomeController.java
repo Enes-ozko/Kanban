@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.beans.factory.annotation.Autowired;
-import fr.uha.ensisa.gl.GL2526.Goat.projest.Issue;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.Story;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
 import org.springframework.web.util.UriUtils;
 
@@ -32,7 +32,7 @@ public class HomeController {
         ModelAndView ret = new ModelAndView("list");
 
         // Convertit la Collection en Liste afin d'éviter le problème du .size dans Thymeleaf
-        ret.addObject("tests", repoFactory.getIssueRepo().findAll()
+        ret.addObject("tests", repoFactory.getStoryRepo().findAll()
                 .stream().collect(Collectors.toList()));
 
         return ret;
@@ -41,15 +41,15 @@ public class HomeController {
     @RequestMapping(value="/create")
     public String create(@RequestParam(required=true) String testName) throws IOException {
 
-        Issue newIssue = new Issue();
+        Story newStory = new Story();
 
-        long id = repoFactory.getIssueRepo().count() + 1;
-        while (repoFactory.getIssueRepo().find(id) != null) id++;
+        long id = repoFactory.getStoryRepo().count() + 1;
+        while (repoFactory.getStoryRepo().find(id) != null) id++;
 
-        newIssue.setId(id);
-        newIssue.setName(testName);
+        newStory.setId(id);
+        newStory.setName(testName);
 
-        repoFactory.getIssueRepo().persist(newIssue);
+        repoFactory.getStoryRepo().persist(newStory);
 
         return "redirect:/list";
     }
