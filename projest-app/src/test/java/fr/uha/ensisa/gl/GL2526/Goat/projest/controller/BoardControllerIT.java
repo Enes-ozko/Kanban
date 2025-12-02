@@ -44,8 +44,6 @@ public class BoardControllerIT {
     @Test
     public void testListBoardsPage() {
         driver.get(getBaseUrl() + "/boards");
-
-        // Vérifie que la page contient "Boards" dans le titre ou un h1
         String pageSource = driver.getPageSource();
         assertTrue(pageSource.contains("Boards") || pageSource.contains("boards"),
                 "La page /boards ne contient pas le mot 'Boards'");
@@ -54,8 +52,6 @@ public class BoardControllerIT {
     @Test
     public void testCreateBoard() {
         driver.get(getBaseUrl() + "/boards");
-
-        // Trouver le formulaire d'ajout de board (ajuste les sélecteurs selon ton HTML)
         WebElement nameInput = driver.findElement(By.name("name"));
         WebElement descriptionInput = driver.findElement(By.name("description"));
         WebElement submitButton = driver.findElement(By.cssSelector("button[type='submit']"));
@@ -65,7 +61,6 @@ public class BoardControllerIT {
         descriptionInput.sendKeys("Description IT");
         submitButton.click();
 
-        // Vérifie que la page /boards contient le board créé
         driver.get(getBaseUrl() + "/boards");
         String pageSource = driver.getPageSource();
         assertTrue(pageSource.contains(boardName), "Le board créé n'a pas été trouvé sur /boards");
@@ -73,14 +68,11 @@ public class BoardControllerIT {
 
     @Test
     public void testViewBoardPage() {
-        // On crée un board en utilisant POST direct (ou on assume qu'il existe)
-        String boardId = "1"; // Mettre à jour si nécessaire
+        String boardId = "1";
         driver.get(getBaseUrl() + "/boards/" + boardId);
 
         String pageSource = driver.getPageSource();
         assertTrue(pageSource.contains("board"), "La page /boards/{id} ne semble pas afficher un board");
-
-        // Vérifie que les colonnes dynamiques sont présentes
         assertTrue(pageSource.contains("To do") || pageSource.contains("Backlog"),
                 "Les colonnes par défaut ne sont pas présentes sur la page");
     }
