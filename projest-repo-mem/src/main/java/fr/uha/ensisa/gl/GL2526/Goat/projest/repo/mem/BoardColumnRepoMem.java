@@ -33,13 +33,10 @@ public class BoardColumnRepoMem implements BoardColumnRepo {
         store.remove(id);
     }
 
-    // NOUVEAU : Implémentation de la recherche par Board ID
     @Override
     public Collection<BoardColumn> findByBoardId(long boardId) {
-        // Filtre les colonnes pour ne retourner que celles associées à ce Board
         return store.values().stream()
                 .filter(col -> col.getBoardId() == boardId)
-                // Trie par position
                 .sorted((c1, c2) -> Integer.compare(c1.getPosition(), c2.getPosition()))
                 .collect(Collectors.toList());
     }

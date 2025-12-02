@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <title th:text="${board.name} + ' · Board'">Board</title>
     <style>
+        /* Styles de votre ami */
         body {
             font-family: Arial, sans-serif;
             margin: 2rem;
@@ -58,25 +59,35 @@
 <a class="back" th:href="@{/boards}">&larr; Back to boards</a>
 <h1 th:text="${board.name}">Board name</h1>
 <p th:text="${board.description} ?: 'No description yet.'">Board description</p>
+
 <p>
     <a th:href="@{'/boards/' + ${board.id} + '/stories/new'}">+ Create story</a>
+    <span style="padding: 0 10px;">|</span>
+    <a th:href="@{'/boards/' + ${board.id} + '/columns/new'}">+ Create column</a>
 </p>
 
 <div class="columns">
-    <div class="column" th:each="entry : ${columnEntries}">
-        <h3 th:text="${entry.key.displayName}">Column</h3>
-        <div class="story-list" th:attr="data-column=${entry.key.name()}">
-            <div class="story-card"
-                 draggable="true"
-                 th:each="story : ${entry.value}"
-                 th:text="${story.name}"
-                 th:attr="data-story-id=${story.id}">
-            </div>
-            <p class="placeholder" th:if="${#lists.isEmpty(entry.value)}">No stories yet.</p>
+    <div class="column" th:each="column : ${allBoardColumns}">
+
+        <h3 th:text="${column.name}">Column</h3>
+
+        <div class="story-list" th:attr="data-column=${column.name}">
+
+
+            <th:block th:each="entry : ${columnEntries}">
+                <th:block th:if="${entry.key.displayName == column.name}">
+                    <div class="story-card"
+                         draggable="true"
+                         th:each="story : ${entry.value}"
+                         th:text="${story.name}"
+                         th:attr="data-story-id=${story.id}">
+                    </div>
+                    <p class="placeholder" th:if="${#lists.isEmpty(entry.value)}">No stories yet.</p>
+                </th:block>
+            </th:block>
         </div>
     </div>
 </div>
-
 <script>
     document.addEventListener('DOMContentLoaded', () => {
         let draggedId = null;
@@ -126,13 +137,16 @@
                 if (card) {
                     list.appendChild(card);
                     syncPlaceholders();
-                    const column = list.dataset.column;
+                    // CRITIQUE : Envoyer le nom de la colonne qui correspond à l'énumération de l'ami (ex: BACKLOG)
+                    const columnDisplayName = list.dataset.column;
+                    let targetColumn = columnDisplayName.toUpperCase().replace(/\s/g, '_');
+
                     fetch(`/boards/${boardId}/stories/${draggedId}/move`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/x-www-form-urlencoded'
                         },
-                        body: new URLSearchParams({column})
+                        body: new URLSearchParams({column: targetColumn})
                     }).catch(error => console.error('Failed to update story column', error));
                 }
                 draggedId = null;
@@ -144,5 +158,3 @@
 </script>
 </body>
 </html>
-
-

@@ -37,6 +37,7 @@ public class RepoFactoryMem implements RepoFactory {
     public TaskRepo getTaskRepo() {
         return this.taskRepo;
     }
+
     @Override
     public BoardColumnRepoMem getBoardColumnRepo() {
         return this.boardColumnRepo;
