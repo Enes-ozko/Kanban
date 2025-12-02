@@ -44,10 +44,8 @@ public class BoardColumnControllerTest {
         when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Collections.emptyList());
         RedirectView result = sut.create(TEST_BOARD_ID, newName);
 
-        // 1. Vérifie la redirection correcte
         assertEquals("/boards/" + TEST_BOARD_ID, result.getUrl(), "Doit rediriger vers la page du Board.");
 
-        // 2. Vérifie que la méthode persist a été appelée exactement une fois
         verify(mockColumnRepo, times(1)).persist(any(BoardColumn.class));
     }
 
@@ -57,10 +55,8 @@ public class BoardColumnControllerTest {
         final String emptyName = "";
         RedirectView result = sut.create(TEST_BOARD_ID, emptyName);
 
-        // 1. Vérifie la redirection correcte
         assertEquals("/boards/" + TEST_BOARD_ID, result.getUrl(), "Doit rediriger vers le Board.");
 
-        // 2. Vérifie qu'aucune persistance n'a eu lieu
         verify(mockColumnRepo, never()).persist(any(BoardColumn.class));
     }
 }
