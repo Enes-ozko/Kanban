@@ -14,7 +14,6 @@ public class BoardColumn {
         this.position = position;
     }
 
-    // Getters and Setters (à compléter pour tous les champs)
     public long getId() { return id; }
     public void setId(long id) { this.id = id; }
     public long getBoardId() { return boardId; }

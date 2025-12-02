@@ -60,15 +60,13 @@
 <h1 th:text="${board.name}">Board name</h1>
 <p th:text="${board.description} ?: 'No description yet.'">Board description</p>
 
-<!-- LIENS DE CRÉATION -->
 <p>
     <a th:href="@{'/boards/' + ${board.id} + '/stories/new'}">+ Create story</a>
     <span style="padding: 0 10px;">|</span>
     <!-- Le lien pointe vers le formulaire de création de colonne -->
-    <a th:href="@{'/boards/' + ${board.id} + '/columns/new'}">+ Créer Colonne</a>
+    <a th:href="@{'/boards/' + ${board.id} + '/columns/new'}">+ Create column</a>
 </p>
 
-<!-- AFFICHAGE DES COLONNES (SECTION CRITIQUE) -->
 <div class="columns">
     <div class="column" th:each="column : ${allBoardColumns}">
 
@@ -92,7 +90,6 @@
     </div>
 </div>
 <script>
-    // ... (Votre script JavaScript existant reste inchangé) ...
     document.addEventListener('DOMContentLoaded', () => {
         let draggedId = null;
         const boardId = document.body.dataset.boardId;

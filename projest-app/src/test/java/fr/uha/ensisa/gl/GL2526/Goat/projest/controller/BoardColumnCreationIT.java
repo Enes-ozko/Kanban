@@ -1,4 +1,5 @@
 package fr.uha.ensisa.gl.GL2526.Goat.projest.controller;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.AfterAll;
@@ -9,23 +10,27 @@ import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
 import io.github.bonigarcia.wdm.WebDriverManager;
 
 import java.time.Duration;
-import java.util.concurrent.TimeUnit; // NOUVEAU: Pour la gestion du temps
 
-// IMPORTANT: La classe doit se terminer par 'IT' pour être reconnue comme Test d'Intégration
 public class BoardColumnCreationIT {
 
     private static WebDriver driver;
     private static String baseUrl;
     private static final long TEST_BOARD_ID = 1;
+    private static final long VISUAL_WAIT_TIME_MS = 10000; // 10 secondes
 
     @BeforeAll
     public static void setupWebDriver() {
         WebDriverManager.chromedriver().setup();
-        driver = new ChromeDriver();
-        // Le timeout implicite doit être assez long
+
+        ChromeOptions options = new ChromeOptions();
+        options.addArguments("--no-sandbox");
+        options.addArguments("--disable-dev-shm-usage");
+
+        driver = new ChromeDriver(options);
         driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(10));
 
         String host = System.getProperty("host", "localhost");
@@ -35,6 +40,13 @@ public class BoardColumnCreationIT {
 
     @AfterAll
     public static void shutdownWebDriver() {
+        try {
+            System.out.println("Test réussi. Maintien de la fenêtre Chrome pendant 10 secondes.");
+            Thread.sleep(VISUAL_WAIT_TIME_MS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+
         if (driver != null) {
             driver.quit();
             driver = null;
@@ -44,29 +56,24 @@ public class BoardColumnCreationIT {
     @Test
     @DisplayName("IT_01: Le flux de création de colonne doit réussir et la colonne doit s'afficher")
     public void testColumnCreationAndDisplay() {
-        final String newColumnName = "IT-Review Column " + System.currentTimeMillis(); // ID unique
 
-        // --- 1. Navigation vers le Board (où il y a le lien de création) ---
+        try {
+            System.out.println("Attente de 5 secondes pour le démarrage du serveur...");
+            Thread.sleep(5000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+
+        final String newColumnName = "Nouvelle Colonne de Test";
+
         driver.get(baseUrl + "/boards/" + TEST_BOARD_ID);
 
-        // --- 2. Cliquer sur le lien de création de colonne ---
         WebElement createColumnLink = driver.findElement(
                 By.xpath("//a[contains(text(), '+ Créer Colonne')]"));
-        createColumnLink.click(); // Navigue vers boardcolumn.html
+        createColumnLink.click();
 
-        // --- 3. Saisir le formulaire et soumettre ---
-
-        // Saisie du nom
         driver.findElement(By.name("name")).sendKeys(newColumnName);
-
-        // Soumission du formulaire (bouton) - SÉLECTEUR CORRIGÉ
         driver.findElement(By.xpath("//button[text()='Ajouter la Colonne']")).click();
-
-        // --- 4. Vérification après la redirection (Page du Board) ---
-
-        // Vérifie que la nouvelle colonne est présente (recherche le H3 qui contient le nom)
-        // SÉLECTEUR ROBUSTE: utilise 'contains' pour gérer les espaces ou la casse (si possible)
-        // et attend 10 secondes pour le chargement.
 
         WebElement newColumnElement = driver.findElement(
                 By.xpath("//div[contains(@class, 'column')]//h3[contains(text(), '" + newColumnName + "')]"));
