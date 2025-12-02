@@ -14,6 +14,7 @@ public class RepoFactoryMem implements RepoFactory {
     public final MilestoneRepo milestoneRepo = new MilestoneRepoMem();
     public final BoardRepo boardRepo = new BoardRepoMem();
     public final TaskRepo taskRepo = new TaskRepoMem();
+    public final BoardColumnRepoMem boardColumnRepo = new BoardColumnRepoMem(); // NOUVEAU
 
     @Override
     public StoryRepo getStoryRepo() {
@@ -35,5 +36,9 @@ public class RepoFactoryMem implements RepoFactory {
     @Override
     public TaskRepo getTaskRepo() {
         return this.taskRepo;
+    }
+    @Override
+    public BoardColumnRepoMem getBoardColumnRepo() {
+        return this.boardColumnRepo;
     }
 }

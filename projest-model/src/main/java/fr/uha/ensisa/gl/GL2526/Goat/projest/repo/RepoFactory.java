@@ -5,4 +5,6 @@ public interface RepoFactory {
     MilestoneRepo getMilestoneRepo();
     BoardRepo getBoardRepo();
     TaskRepo getTaskRepo();
+
+    BoardColumnRepo getBoardColumnRepo();
 }
