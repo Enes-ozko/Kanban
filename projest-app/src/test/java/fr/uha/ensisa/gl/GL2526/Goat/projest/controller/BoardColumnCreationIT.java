@@ -57,6 +57,7 @@ public class BoardColumnCreationIT {
     @DisplayName("IT_01: Le flux de création de colonne doit réussir et la colonne doit s'afficher")
     public void testColumnCreationAndDisplay() {
 
+        // --- DÉLAI D'ATTENTE DU SERVEUR ---
         try {
             System.out.println("Attente de 5 secondes pour le démarrage du serveur...");
             Thread.sleep(5000);
@@ -68,16 +69,24 @@ public class BoardColumnCreationIT {
 
         driver.get(baseUrl + "/boards/" + TEST_BOARD_ID);
 
+        // --- 2. Cliquer sur le lien de création de colonne (Recherche le texte ANGLAIS exact) ---
         WebElement createColumnLink = driver.findElement(
-                By.xpath("//a[contains(text(), '+ Créer Colonne')]"));
+                By.xpath("//a[contains(text(), 'Create column')]"));
         createColumnLink.click();
 
+        // --- 3. Saisir le formulaire et soumettre (BoardColumn.html) ---
+        // Saisie du nom
         driver.findElement(By.name("name")).sendKeys(newColumnName);
-        driver.findElement(By.xpath("//button[text()='Ajouter la Colonne']")).click();
+        // Soumission (Bouton 'Add column')
+        driver.findElement(By.xpath("//button[text()='Add column']")).click(); // NOUVEAU
+
+        // --- 4. Vérification après la redirection vers le Board ---
 
         WebElement newColumnElement = driver.findElement(
                 By.xpath("//div[contains(@class, 'column')]//h3[contains(text(), '" + newColumnName + "')]"));
 
         assertNotNull(newColumnElement, "La colonne dynamique '" + newColumnName + "' n'a pas été trouvée sur le Board.");
+
+        // Le délai visuel est géré par @AfterAll
     }
 }
