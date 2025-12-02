@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Create column</title>
+</head>
+<body>
+<h1 th:text="'Create a Column for Board ID: ' + ${boardId}">Create a column</h1>
+
+<form th:action="@{/boards/__${boardId}__/columns}" method="post">
+    <label for="name">Name column:</label><br>
+    <input type="text" id="name" name="name" placeholder="Ex: Review, Testing" required><br><br>
+
+    <button type="submit">Add column</button>
+</form>
+
+<p><a th:href="@{/boards/__${boardId}__}">&larr; Back to Board</a></p>
+</body>
+</html>
