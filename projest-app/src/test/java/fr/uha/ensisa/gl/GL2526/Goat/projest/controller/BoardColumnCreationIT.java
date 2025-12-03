@@ -1,85 +1,105 @@
 package fr.uha.ensisa.gl.GL2526.Goat.projest.controller;
 
-import static org.junit.jupiter.api.Assertions.*;
-
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
-import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
-import io.github.bonigarcia.wdm.WebDriverManager;
-
 import java.time.Duration;
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class BoardColumnCreationIT {
 
-    private static WebDriver driver;
-    private static String baseUrl;
-    private static final long TEST_BOARD_ID = 1;
-    private static final long VISUAL_WAIT_TIME_MS = 10000; // 10 secondes
+    private WebDriver driver;
+    private String host;
+    private String port;
 
     @BeforeAll
-    public static void setupWebDriver() {
-        WebDriverManager.chromedriver().setup();
+    public void setupWebDriver() throws Exception {
+        host = System.getProperty("host", "localhost");
+        port = System.getProperty("servlet.port", "9091");
+
+        String remoteProperty = System.getProperty("selenium.remote.browser");
+        System.out.println("DEBUG: selenium.remote.browser = " + remoteProperty);
 
         ChromeOptions options = new ChromeOptions();
+        options.addArguments("--remote-allow-origins=*");
         options.addArguments("--no-sandbox");
         options.addArguments("--disable-dev-shm-usage");
 
-        driver = new ChromeDriver(options);
-        driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(10));
+        if (remoteProperty != null && "true".equalsIgnoreCase(remoteProperty)) {
+            System.out.println("DEBUG: Running in REMOTE mode (GitLab)");
+            driver = new org.openqa.selenium.remote.RemoteWebDriver(
+                    new java.net.URL("http://selenium:4444"),
+                    options
+            );
+        } else {
+            System.out.println("DEBUG: Running in LOCAL mode");
+            io.github.bonigarcia.wdm.WebDriverManager.chromedriver().setup();
+            driver = new org.openqa.selenium.chrome.ChromeDriver(options);
+        }
 
-        String host = System.getProperty("host", "localhost");
-        String port = System.getProperty("servlet.port", "9091");
-        baseUrl = "http://" + host + ":" + port;
+        driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(5));
     }
 
     @AfterAll
-    public static void shutdownWebDriver() {
-        try {
-            System.out.println("Test réussi. Maintien de la fenêtre Chrome pendant 10 secondes.");
-            Thread.sleep(VISUAL_WAIT_TIME_MS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-
+    public void shutdownWebDriver() {
         if (driver != null) {
             driver.quit();
-            driver = null;
         }
+    }
+
+    // Cette méthode manquait ou était mal placée dans votre version précédente
+    private String getBaseUrl() {
+        return "http://" + host + ":" + port;
     }
 
     @Test
     @DisplayName("IT_01: Le flux de création de colonne doit réussir et la colonne doit s'afficher")
-    public void testColumnCreationAndDisplay() {
+    public void testColumnCreationAndDisplay() throws InterruptedException {
 
-        try {
-            System.out.println("Attente de 5 secondes pour le démarrage du serveur...");
-            Thread.sleep(5000);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        System.out.println("Attente de 2 secondes pour assurer le démarrage...");
+        Thread.sleep(2000);
 
-        final String newColumnName = "Nouvelle Colonne de Test";
+        // --- ETAPE 1 : Créer un Board ---
+        driver.get(getBaseUrl() + "/boards");
 
-        driver.get(baseUrl + "/boards/" + TEST_BOARD_ID);
+        String uniqueBoardName = "IT Board " + System.currentTimeMillis();
 
-        WebElement createColumnLink = driver.findElement(
-                By.xpath("//a[contains(text(), 'Create column')]"));
-        createColumnLink.click();
+        // Remplissage du formulaire
+        driver.findElement(By.name("name")).sendKeys(uniqueBoardName);
+        driver.findElement(By.cssSelector("button[type='submit']")).click();
 
+        // --- ETAPE 2 : Entrer dans le Board ---
+        // On clique sur la carte correspondant au board créé
+        WebElement boardCard = driver.findElement(
+                By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + uniqueBoardName + "')]]")
+        );
+        boardCard.click();
+
+        // --- ETAPE 3 : Créer la Colonne ---
+
+        // Clic sur "Add column"
+        WebElement addColumnLink = driver.findElement(
+                By.xpath("//a[contains(@href, '/columns/new')]"));
+        addColumnLink.click();
+
+        final String newColumnName = "Ma Colonne Test";
+
+        // Remplissage du formulaire
         driver.findElement(By.name("name")).sendKeys(newColumnName);
-        driver.findElement(By.xpath("//button[text()='Add column']")).click(); // NOUVEAU
 
+        // Soumission
+        driver.findElement(By.xpath("//button[@type='submit']")).click();
 
+        // --- ETAPE 4 : Vérification ---
+
+        // Vérification sur board.html
         WebElement newColumnElement = driver.findElement(
-                By.xpath("//div[contains(@class, 'column')]//h3[contains(text(), '" + newColumnName + "')]"));
+                By.xpath("//div[contains(@class, 'column-title') and contains(text(), '" + newColumnName + "')]")
+        );
 
-        assertNotNull(newColumnElement, "La colonne dynamique '" + newColumnName + "' n'a pas été trouvée sur le Board.");
-
+        Assertions.assertNotNull(newColumnElement,
+                "La colonne '" + newColumnName + "' n'a pas été trouvée sur la page du Board.");
     }
 }

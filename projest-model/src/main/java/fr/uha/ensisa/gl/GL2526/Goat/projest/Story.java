@@ -6,7 +6,7 @@ public class Story {
     private long id;
     private long boardId;
     private String name;
-    private StoryColumn column = StoryColumn.BACKLOG;
+    private long columnId;
 
     public Story() {
         this.id = nextId++;
@@ -22,9 +22,9 @@ public class Story {
         this.boardId = boardId;
     }
 
-    public Story(long boardId, String name, StoryColumn column) {
+    public Story(long boardId, String name, long columnId) {
         this(boardId, name);
-        this.column = column == null ? StoryColumn.BACKLOG : column;
+        this.columnId = columnId;
     }
 
     public long getId() {
@@ -51,15 +51,16 @@ public class Story {
         this.name = name;
     }
 
-    public StoryColumn getColumn() {
-        return column;
+    public long getColumnId() {
+        return columnId;
     }
 
-    public void setColumn(StoryColumn column) {
-        this.column = column == null ? StoryColumn.BACKLOG : column;
+    public void setColumnId(long columnId) {
+        this.columnId = columnId;
     }
 
     public String getTitle() {
         return this.name;
     }
+    
 }

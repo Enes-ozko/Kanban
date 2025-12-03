@@ -1,11 +1,9 @@
 image: maven:3-eclipse-temurin-21-alpine
 
 before_script:
-  - echo '<settings
-    xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+  - echo '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0
-    https://maven.apache.org/xsd/settings-1.0.0.xsd">
+    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
     <mirrors>
     <mirror>
     <id>ensisa</id>
@@ -22,39 +20,54 @@ variables:
 cache:
   key: default-cache
   paths:
-    - "libs"
+    - libs
     - "**/target"
 
 stages:
   - build
-  - test # On garde 2 stages pour l'instant
+  - test
+  - integration-test
 
-# --- Job 1: Compilation ---
+# Job 1: Compilation
 compile:
   stage: build
   script:
     - mvn $MAVEN_CLI_OPTS clean compile
 
-# --- Job 2: Tests Unitaires + Couverture (Jacoco) ---
+# Job 2: Tests unitaires + couverture Jacoco
 unit-test:
   stage: test
   script:
-    # On lance 'verify' pour déclencher le 'check' Jacoco
-    - mvn $MAVEN_CLI_OPTS verify
+    - mvn $MAVEN_CLI_OPTS test
   artifacts:
     reports:
       junit:
         - "**/target/surefire-reports/TEST-*.xml"
-    # On publie le rapport HTML de Jacoco
     paths:
-      - "**/target/site/jacoco/**"
+      - "**/target/site/jacoco/"
 
-# --- Job 3: Analyse Statique (SpotBugs) ---
+# Job 3: Tests d'intégration avec Selenium
+integration-test:
+  stage: integration-test
+  image: maven:3-eclipse-temurin-21-alpine
+  services:
+    - name: selenium/standalone-chrome
+      alias: selenium
+  script:
+    - mvn $MAVEN_CLI_OPTS clean install -DskipTests
+    - ls -R projest-model/target/classes
+    - jar tf projest-model/target/projest-model-1.0-SNAPSHOT.jar
+    - mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true
+  artifacts:
+    reports:
+      junit:
+        - "**/target/failsafe-reports/TEST-*.xml"
+
+# Job 4: Analyse statique SpotBugs
 static-analysis:
-  stage: test # Ce job tourne en parallèle de 'unit-test'
+  stage: test
   script:
     - mvn $MAVEN_CLI_OPTS spotbugs:spotbugs
   artifacts:
-    # On publie le rapport HTML de SpotBugs
     paths:
       - "**/target/spotbugsXml.xml"

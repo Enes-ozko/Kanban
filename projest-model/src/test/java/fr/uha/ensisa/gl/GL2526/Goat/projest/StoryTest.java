@@ -16,7 +16,8 @@ public class StoryTest {
         // Vérifie que le titre est correctement initialisé
         assertEquals(expectedTitle, sut.getTitle());
         assertTrue(sut.getId() > 0);
-        assertEquals(StoryColumn.BACKLOG, sut.getColumn());
+        // Par défaut, aucune colonne n'est encore associée
+        assertEquals(0L, sut.getColumnId());
     }
 
     @Test
@@ -25,22 +26,23 @@ public class StoryTest {
         story.setId(7L);
         story.setName("Refactor auth");
         story.setBoardId(3L);
-        story.setColumn(StoryColumn.IN_PROGRESS);
+        story.setColumnId(42L);
 
         assertEquals(7L, story.getId());
         assertEquals("Refactor auth", story.getName());
         assertEquals("Refactor auth", story.getTitle());
         assertEquals(3L, story.getBoardId());
-        assertEquals(StoryColumn.IN_PROGRESS, story.getColumn());
+        assertEquals(42L, story.getColumnId());
     }
 
     @Test
     public void constructorAssignsBoardAndColumn() {
-        Story story = new Story(5L, "Payment bug", StoryColumn.DONE);
+        Story story = new Story(5L, "Payment bug", 99L);
 
         assertEquals(5L, story.getBoardId());
         assertEquals("Payment bug", story.getName());
-        assertEquals(StoryColumn.DONE, story.getColumn());
+        assertEquals(99L, story.getColumnId());
     }
 }
+
 

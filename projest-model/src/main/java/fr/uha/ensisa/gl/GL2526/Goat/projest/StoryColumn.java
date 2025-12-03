@@ -1,3 +1,4 @@
+// Java
 package fr.uha.ensisa.gl.GL2526.Goat.projest;
 
 public enum StoryColumn {
@@ -14,6 +15,17 @@ public enum StoryColumn {
     public String getDisplayName() {
         return displayName;
     }
+
+    
+    public static StoryColumn fromId(long id) {
+        StoryColumn[] values = StoryColumn.values();
+        if (id < 0 || id >= values.length) {
+            throw new IllegalArgumentException("Invalid column id: " + id);
+        }
+        return values[(int) id];
+    }
+
+    public long getId() {
+        return this.ordinal();
+    }
 }
-
-
