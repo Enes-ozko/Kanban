@@ -27,7 +27,8 @@ cache:
 
 stages:
   - build
-  - test # On garde 2 stages pour l'instant
+  - test
+  - integration-test # On garde 2 stages pour l'instant
 
 # --- Job 1: Compilation ---
 compile:
@@ -48,7 +49,20 @@ unit-test:
     # On publie le rapport HTML de Jacoco
     paths:
       - "**/target/site/jacoco/**"
-
+integration-test:
+  stage: integration-test
+  image: maven:3-eclipse-temurin-21-alpine
+  services:
+    # C'est ce service qui fournit le navigateur Chrome
+    - name: selenium/standalone-chrome
+      alias: selenium
+  script:
+    # On lance verify en disant au code Java d'utiliser le mode "remote"
+    - mvn $MAVEN_CLI_OPTS verify -Dselenium.remote.browser=true
+  artifacts:
+    reports:
+      junit:
+        - "**/target/failsafe-reports/TEST-*.xml"
 # --- Job 3: Analyse Statique (SpotBugs) ---
 static-analysis:
   stage: test # Ce job tourne en parallèle de 'unit-test'

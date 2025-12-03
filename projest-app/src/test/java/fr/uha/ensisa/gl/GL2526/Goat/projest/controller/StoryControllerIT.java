@@ -8,6 +8,8 @@ import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.support.ui.Select;
 
+import java.net.MalformedURLException;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -18,14 +20,28 @@ public class StoryControllerIT {
     private String port;
 
     @BeforeAll
-    public void setupWebDriver() {
+    public void setupWebDriver() throws java.net.MalformedURLException {
         host = System.getProperty("host", "localhost");
         port = System.getProperty("servlet.port", "9091");
 
-        WebDriverManager.chromedriver().setup();
+        // On récupère la propriété passée par le .gitlab-ci.yml
+        String remote = System.getProperty("selenium.remote.browser");
+
         ChromeOptions options = new ChromeOptions();
         options.addArguments("--remote-allow-origins=*");
-        driver = new ChromeDriver(options);
+
+        if (remote != null && "true".equals(remote)) {
+            // MODE GITLAB : On se connecte au conteneur "selenium" (alias défini dans le YAML)
+            // L'URL est standard : http://selenium:4444
+            driver = new org.openqa.selenium.remote.RemoteWebDriver(
+                    new java.net.URL("http://selenium:4444"),
+                    options
+            );
+        } else {
+            // MODE LOCAL (Votre PC) : On lance Chrome normalement
+            io.github.bonigarcia.wdm.WebDriverManager.chromedriver().setup();
+            driver = new org.openqa.selenium.chrome.ChromeDriver(options);
+        }
     }
 
     @AfterAll
