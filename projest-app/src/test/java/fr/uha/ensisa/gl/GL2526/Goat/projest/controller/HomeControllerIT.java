@@ -28,7 +28,7 @@ public class HomeControllerIT {
         if (driver != null) return;
         // Récupère les ports définis dans le pom.xml
         host = System.getProperty("host", "localhost");
-        port = System.getProperty("servlet.port", "8080");
+        port = System.getProperty("servlet.port", "9091");
 
         // Force la version M1 (aarch64)
         WebDriverManager.chromedriver().arch64().setup();
