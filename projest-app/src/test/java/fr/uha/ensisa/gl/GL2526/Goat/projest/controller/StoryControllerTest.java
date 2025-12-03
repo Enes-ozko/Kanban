@@ -10,10 +10,12 @@ import org.springframework.web.servlet.ModelAndView;
 
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Board;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Story;
-import fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumn;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.BoardColumnRepo; // Import ajouté
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.BoardRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
+
+import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,6 +25,7 @@ import static org.mockito.Mockito.*;
 public class StoryControllerTest {
 
     private static final long TEST_BOARD_ID = 1L;
+    private static final long COLUMN_BACKLOG_ID = 0L;
 
     @Mock
     private RepoFactory mockRepoFactory;
@@ -33,17 +36,24 @@ public class StoryControllerTest {
     @Mock
     private StoryRepo mockStoryRepo;
 
+    @Mock
+    private BoardColumnRepo mockBoardColumnRepo; // Nouveau Mock pour les colonnes
+
     @InjectMocks
-    private StoryController sut; // System Under Test (Le contrôleur à tester)
+    private StoryController sut;
 
     @BeforeEach
     void setUp() {
-        // Initialisation des mocks [cite: 616]
         MockitoAnnotations.openMocks(this);
 
-        // On configure la factory pour qu'elle renvoie nos mocks de Repo [cite: 617]
+        // Configuration de la Factory pour renvoyer tous les Repos mockés
         when(mockRepoFactory.getBoardRepo()).thenReturn(mockBoardRepo);
         when(mockRepoFactory.getStoryRepo()).thenReturn(mockStoryRepo);
+        when(mockRepoFactory.getBoardColumnRepo()).thenReturn(mockBoardColumnRepo); // Ajout crucial
+
+        // Pour éviter d'autres NPE si le contrôleur itère sur les colonnes,
+        // on retourne une liste vide par défaut quand on cherche les colonnes d'un board.
+        when(mockBoardColumnRepo.findByBoardId(anyLong())).thenReturn(Collections.emptyList());
     }
 
     @Test
@@ -82,13 +92,10 @@ public class StoryControllerTest {
         when(mockBoardRepo.find(TEST_BOARD_ID)).thenReturn(new Board("Test Board"));
 
         // WHEN
-        ModelAndView result = sut.createStory(TEST_BOARD_ID, storyName, StoryColumn.BACKLOG);
+        ModelAndView result = sut.createStory(TEST_BOARD_ID, storyName, COLUMN_BACKLOG_ID);
 
         // THEN
-        // Vérification de la redirection vers la page du board
         assertEquals("redirect:/boards/" + TEST_BOARD_ID, result.getViewName());
-
-        // Vérification que la méthode persist a bien été appelée une fois [cite: 626]
         verify(mockStoryRepo, times(1)).persist(any(Story.class));
     }
 
@@ -96,19 +103,15 @@ public class StoryControllerTest {
     @DisplayName("UT_04: Ne doit pas créer de Story si le nom est vide (Validation)")
     void createStory_should_fail_if_name_is_blank() {
         // GIVEN
-        String emptyName = "   "; // Nom vide ou espaces
+        String emptyName = "   ";
         when(mockBoardRepo.find(TEST_BOARD_ID)).thenReturn(new Board("Test Board"));
 
         // WHEN
-        ModelAndView result = sut.createStory(TEST_BOARD_ID, emptyName, StoryColumn.BACKLOG);
+        ModelAndView result = sut.createStory(TEST_BOARD_ID, emptyName, COLUMN_BACKLOG_ID);
 
         // THEN
-        // On doit rester sur la vue du formulaire
         assertEquals("story-form", result.getViewName());
-        // Le modèle doit contenir une erreur
         assertTrue(result.getModel().containsKey("error"), "Un message d'erreur doit être présent");
-
-        // IMPORTANT : On vérifie que rien n'a été sauvegardé en base
         verify(mockStoryRepo, never()).persist(any(Story.class));
     }
 
@@ -119,7 +122,7 @@ public class StoryControllerTest {
         when(mockBoardRepo.find(TEST_BOARD_ID)).thenReturn(null);
 
         // WHEN
-        ModelAndView result = sut.createStory(TEST_BOARD_ID, "Story Fantôme", StoryColumn.BACKLOG);
+        ModelAndView result = sut.createStory(TEST_BOARD_ID, "Story Fantôme", COLUMN_BACKLOG_ID);
 
         // THEN
         assertEquals("redirect:/boards", result.getViewName());

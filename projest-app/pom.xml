@@ -63,10 +63,14 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
-                <configuration>
-                    <mainClass>fr.uha.ensisa.gl.GL2526.Goat.projest.ProjestApplication</mainClass>
-                </configuration>
+                <version>${spring-boot.version}</version>
                 <executions>
+                    <execution>
+                        <id>repackage</id>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
                     <execution>
                         <id>pre-integration-test</id>
                         <goals>
@@ -80,17 +84,6 @@
                         </goals>
                     </execution>
                 </executions>
-            </plugin>
-
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-failsafe-plugin</artifactId>
-                <version>3.2.5</version>
-                <configuration>
-                    <systemPropertyVariables>
-                        <selenium.remote.browser>${selenium.remote.browser}</selenium.remote.browser>
-                    </systemPropertyVariables>
-                </configuration>
             </plugin>
         </plugins>
     </build>
