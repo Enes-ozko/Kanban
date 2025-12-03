@@ -62,6 +62,9 @@ integration-test:
       alias: selenium
   script:
     # On lance verify en disant au code Java d'utiliser le mode "remote"
+    - mvn $MAVEN_CLI_OPTS clean install -DskipTests # On force la création des jars
+    - ls -R projest-model/target/classes # On liste ce qui a été compilé
+    - jar tf projest-model/target/projest-model-1.0-SNAPSHOT.jar
     - mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true
   artifacts:
     reports:
