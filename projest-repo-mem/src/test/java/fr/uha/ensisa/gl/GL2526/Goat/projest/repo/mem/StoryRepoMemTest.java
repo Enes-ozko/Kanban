@@ -17,7 +17,6 @@ class StoryRepoMemTest {
 
     @Test
     void testPersistAndFind() {
-        // Couvre persist et find
         Story s = new Story("Test");
         storyRepo.persist(s);
         assertNotNull(storyRepo.find(s.getId()));
@@ -25,7 +24,6 @@ class StoryRepoMemTest {
 
     @Test
     void testRemove() {
-        // Couvre remove
         Story s = new Story("To Delete");
         storyRepo.persist(s);
         storyRepo.remove(s.getId());
@@ -34,7 +32,6 @@ class StoryRepoMemTest {
 
     @Test
     void testFindAll() {
-        // Couvre findAll
         storyRepo.persist(new Story("A"));
         storyRepo.persist(new Story("B"));
         assertEquals(2, storyRepo.findAll().size());
@@ -42,7 +39,6 @@ class StoryRepoMemTest {
 
     @Test
     void testCount() {
-        // Couvre count
         assertEquals(0, storyRepo.count());
         storyRepo.persist(new Story("A"));
         assertEquals(1, storyRepo.count());
@@ -50,9 +46,8 @@ class StoryRepoMemTest {
 
     @Test
     void testFindByBoard() {
-        // Couvre le stream et le filter
         Story s1 = new Story(1L, "Board 1 Story");
-        Story s2 = new Story(2L, "Board 2 Story"); // Ne doit pas être trouvé
+        Story s2 = new Story(2L, "Board 2 Story");
 
         storyRepo.persist(s1);
         storyRepo.persist(s2);
@@ -65,7 +60,6 @@ class StoryRepoMemTest {
 
     @Test
     void testFindByBoardEmpty() {
-        // Vérifie le cas où le stream retourne une liste vide
         assertTrue(storyRepo.findByBoard(99L).isEmpty());
     }
 }
