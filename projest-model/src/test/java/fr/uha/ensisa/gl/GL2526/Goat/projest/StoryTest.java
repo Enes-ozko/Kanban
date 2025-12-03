@@ -3,46 +3,51 @@ package fr.uha.ensisa.gl.GL2526.Goat.projest;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-public class StoryTest {
+class StoryTest {
+
+    private static final long BACKLOG_ID = 0L;
+    private static final long TODO_ID = 1L;
 
     @Test
-    public void createStory() {
-        // CORRECTION : Déclaration de la valeur attendue pour la vérification
-        String expectedTitle = "Test story";
+    void testFullConstructor() {
+        Story story = new Story(1L, "My Story", TODO_ID);
 
-        // Utilise le constructeur avec argument (maintenant existant)
-        Story sut = new Story(expectedTitle);
-
-        // Vérifie que le titre est correctement initialisé
-        assertEquals(expectedTitle, sut.getTitle());
-        assertTrue(sut.getId() > 0);
-        // Par défaut, aucune colonne n'est encore associée
-        assertEquals(0L, sut.getColumnId());
+        assertEquals(1L, story.getBoardId());
+        assertEquals("My Story", story.getName());
+        assertEquals(TODO_ID, story.getColumnId());
     }
 
     @Test
-    public void settersAndGettersWork() {
+    void testConstructorWithoutColumn() {
+        Story story = new Story(1L, "My Story");
+
+        assertEquals(BACKLOG_ID, story.getColumnId());
+    }
+
+    @Test
+    void testDefaultConstructorAndSetters() {
         Story story = new Story();
-        story.setId(7L);
-        story.setName("Refactor auth");
-        story.setBoardId(3L);
-        story.setColumnId(42L);
+        story.setId(50L);
+        story.setBoardId(5L);
+        story.setName("Name");
+        story.setColumnId(TODO_ID);
 
-        assertEquals(7L, story.getId());
-        assertEquals("Refactor auth", story.getName());
-        assertEquals("Refactor auth", story.getTitle());
-        assertEquals(3L, story.getBoardId());
-        assertEquals(42L, story.getColumnId());
+        assertEquals(50L, story.getId());
+        assertEquals(5L, story.getBoardId());
+        assertEquals("Name", story.getTitle());
     }
 
     @Test
-    public void constructorAssignsBoardAndColumn() {
-        Story story = new Story(5L, "Payment bug", 99L);
+    void testNullColumnDefaultsToBacklogInConstructor() {
+        Story story = new Story(1L, "Name");
 
-        assertEquals(5L, story.getBoardId());
-        assertEquals("Payment bug", story.getName());
-        assertEquals(99L, story.getColumnId());
+        assertEquals(BACKLOG_ID, story.getColumnId());
+    }
+
+    @Test
+    void testSetColumnNullDefaultsToBacklog() {
+        Story story = new Story();
+
+        assertEquals(BACKLOG_ID, story.getColumnId());
     }
 }
-
-

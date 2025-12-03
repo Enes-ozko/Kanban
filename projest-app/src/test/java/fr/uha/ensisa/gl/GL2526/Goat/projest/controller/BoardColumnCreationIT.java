@@ -49,7 +49,6 @@ public class BoardColumnCreationIT {
         }
     }
 
-    // Cette méthode manquait ou était mal placée dans votre version précédente
     private String getBaseUrl() {
         return "http://" + host + ":" + port;
     }
@@ -61,40 +60,29 @@ public class BoardColumnCreationIT {
         System.out.println("Attente de 2 secondes pour assurer le démarrage...");
         Thread.sleep(2000);
 
-        // --- ETAPE 1 : Créer un Board ---
         driver.get(getBaseUrl() + "/boards");
 
         String uniqueBoardName = "IT Board " + System.currentTimeMillis();
 
-        // Remplissage du formulaire
         driver.findElement(By.name("name")).sendKeys(uniqueBoardName);
         driver.findElement(By.cssSelector("button[type='submit']")).click();
 
-        // --- ETAPE 2 : Entrer dans le Board ---
-        // On clique sur la carte correspondant au board créé
         WebElement boardCard = driver.findElement(
                 By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + uniqueBoardName + "')]]")
         );
         boardCard.click();
 
-        // --- ETAPE 3 : Créer la Colonne ---
 
-        // Clic sur "Add column"
         WebElement addColumnLink = driver.findElement(
                 By.xpath("//a[contains(@href, '/columns/new')]"));
         addColumnLink.click();
 
         final String newColumnName = "Ma Colonne Test";
 
-        // Remplissage du formulaire
         driver.findElement(By.name("name")).sendKeys(newColumnName);
 
-        // Soumission
         driver.findElement(By.xpath("//button[@type='submit']")).click();
 
-        // --- ETAPE 4 : Vérification ---
-
-        // Vérification sur board.html
         WebElement newColumnElement = driver.findElement(
                 By.xpath("//div[contains(@class, 'column-title') and contains(text(), '" + newColumnName + "')]")
         );

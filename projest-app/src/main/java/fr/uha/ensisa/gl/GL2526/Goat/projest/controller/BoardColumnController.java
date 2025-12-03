@@ -14,14 +14,12 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn; // NOUVEAU
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
 
 @Controller
-@RequestMapping("/boards/{boardId}/columns") // Les URL de ce contrôleur sont /boards/{boardId}/columns
+@RequestMapping("/boards/{boardId}/columns")
 public class BoardColumnController {
 
     @Autowired
     private RepoFactory repoFactory;
 
-    // --- 1. AFFICHER LE FORMULAIRE DE CRÉATION (GET /boards/{boardId}/columns/new) ---
-    // Nous utilisons '/new' pour afficher le formulaire dans le template 'boardcolumn'
     @GetMapping("/new")
     public ModelAndView showCreateForm(@PathVariable("boardId") long boardId) {
         ModelAndView mav = new ModelAndView("boardcolumn");
@@ -29,17 +27,15 @@ public class BoardColumnController {
         return mav;
     }
 
-    // --- 2. TRAITER LA CRÉATION (POST /boards/{boardId}/columns) ---
-    @PostMapping // Le formulaire de la vue va poster ici.
+    @PostMapping
     public RedirectView create(
             @PathVariable("boardId") long boardId,
             @RequestParam("name") String name) {
 
         if (name == null || name.isBlank()) {
-            return new RedirectView("/boards/" + boardId); // Redirige si le nom est vide
+            return new RedirectView("/boards/" + boardId);
         }
 
-        // 1. Déterminer la position (ajoute après la dernière colonne existante)
         long lastPosition = repoFactory.getBoardColumnRepo()
                 .findByBoardId(boardId)
                 .stream()
@@ -47,11 +43,9 @@ public class BoardColumnController {
                 .max()
                 .orElse(0);
 
-        // 2. Créer l'entité BoardColumn
         BoardColumn newColumn = new BoardColumn(boardId, name.trim(), (int) (lastPosition + 1));
         repoFactory.getBoardColumnRepo().persist(newColumn);
 
-        // 3. Rediriger vers la vue du Board (page de votre ami)
         return new RedirectView("/boards/" + boardId);
     }
 }

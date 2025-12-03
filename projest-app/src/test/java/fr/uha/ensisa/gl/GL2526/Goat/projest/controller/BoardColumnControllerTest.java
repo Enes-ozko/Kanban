@@ -48,6 +48,17 @@ public class BoardColumnControllerTest {
 
         verify(mockColumnRepo, times(1)).persist(any(BoardColumn.class));
     }
+    @Test
+    @DisplayName("UT_03: Doit afficher le formulaire de création avec le bon boardId")
+    void showCreateForm_should_return_correct_view_and_model() {
+        // Act
+        org.springframework.web.servlet.ModelAndView result = sut.showCreateForm(TEST_BOARD_ID);
+
+        // Assert
+        assertEquals("boardcolumn", result.getViewName(), "La vue retournée doit être 'boardcolumn'");
+        assertEquals(TEST_BOARD_ID, result.getModel().get("boardId"), "Le modèle doit contenir l'ID du board passé en paramètre");
+    }
+
 
     @Test
     @DisplayName("UT_02: Ne doit pas persister si le nom de la colonne est vide")

@@ -28,13 +28,11 @@ stages:
   - test
   - integration-test
 
-# Job 1: Compilation
 compile:
   stage: build
   script:
     - mvn $MAVEN_CLI_OPTS clean compile
 
-# Job 2: Tests unitaires + couverture Jacoco
 unit-test:
   stage: test
   script:
@@ -46,7 +44,6 @@ unit-test:
     paths:
       - "**/target/site/jacoco/"
 
-# Job 3: Tests d'intégration avec Selenium
 integration-test:
   stage: integration-test
   image: maven:3-eclipse-temurin-21-alpine
@@ -63,7 +60,6 @@ integration-test:
       junit:
         - "**/target/failsafe-reports/TEST-*.xml"
 
-# Job 4: Analyse statique SpotBugs
 static-analysis:
   stage: test
   script:
