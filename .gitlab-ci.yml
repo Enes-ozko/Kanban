@@ -58,7 +58,7 @@ integration-test:
       alias: selenium
   script:
     # On lance verify en disant au code Java d'utiliser le mode "remote"
-    - mvn $MAVEN_CLI_OPTS verify -Dselenium.remote.browser=true
+    - mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true
   artifacts:
     reports:
       junit:
