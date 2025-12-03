@@ -4,89 +4,334 @@
     <meta charset="UTF-8">
     <title th:text="${board.name} + ' · Board'">Board</title>
     <style>
-        /* Styles de votre ami */
-        body {
-            font-family: Arial, sans-serif;
-            margin: 2rem;
+        :root {
+            --bg: #050816;
+            --bg-elevated: #020617;
+            --bg-elevated-soft: #020617;
+            --accent: #6366f1;
+            --accent-soft: rgba(99, 102, 241, 0.2);
+            --accent-strong: #4f46e5;
+            --border-subtle: rgba(148, 163, 184, 0.4);
+            --text-main: #e5e7eb;
+            --text-muted: #9ca3af;
+            --text-soft: #6b7280;
+            --radius-lg: 18px;
+            --radius-md: 11px;
+            --shadow-soft: 0 22px 55px rgba(15, 23, 42, 0.9);
         }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+            "Segoe UI", sans-serif;
+            color: var(--text-main);
+            background:
+                    radial-gradient(circle at top left, rgba(59, 130, 246, 0.4), transparent 58%),
+                    radial-gradient(circle at bottom right, rgba(236, 72, 153, 0.38), transparent 60%),
+                    radial-gradient(circle at top right, rgba(56, 189, 248, 0.25), transparent 60%),
+                    var(--bg);
+        }
+
+        .page-shell {
+            padding: 26px 16px 40px;
+            max-width: 1180px;
+            margin: 0 auto;
+        }
+
+        @media (min-width: 900px) {
+            .page-shell {
+                padding: 30px 20px 48px;
+            }
+        }
+
+        .header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-soft);
+            text-decoration: none;
+            padding: 6px 11px;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(18px);
+            transition: background 0.12s ease, transform 0.06s ease,
+            border-color 0.12s ease;
+        }
+
+        .back-link:hover {
+            background: rgba(15, 23, 42, 0.95);
+            border-color: rgba(148, 163, 184, 0.7);
+            transform: translateY(-1px);
+        }
+
+        .back-link span.icon {
+            font-size: 14px;
+        }
+
+        .board-heading {
+            margin-top: 6px;
+        }
+
+        .board-title {
+            margin: 0;
+            font-size: 24px;
+            letter-spacing: 0.02em;
+        }
+
+        .board-subtitle {
+            margin: 6px 0 0;
+            font-size: 13px;
+            color: var(--text-soft);
+        }
+
+        .board-meta-chip {
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.5);
+            background: rgba(15, 23, 42, 0.85);
+            font-size: 11px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-muted);
+        }
+
+        .board-meta-chip-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+            background: radial-gradient(circle at 30% 30%, #22c55e, #15803d);
+        }
+
+        .actions-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn-ghost,
+        .btn-primary {
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.55);
+            padding: 7px 14px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            text-decoration: none;
+            transition: transform 0.08s ease, box-shadow 0.08s ease,
+            border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-strong), #22c55e);
+            color: #e5e7eb;
+            box-shadow: 0 18px 35px rgba(30, 64, 175, 0.85);
+        }
+
+        .btn-ghost {
+            background: rgba(15, 23, 42, 0.7);
+            color: var(--text-main);
+        }
+
+        .btn-primary:hover,
+        .btn-ghost:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 20px 42px rgba(15, 23, 42, 0.95);
+            border-color: rgba(129, 140, 248, 0.9);
+        }
+
+        .btn-primary span.icon,
+        .btn-ghost span.icon {
+            font-size: 15px;
+        }
+
+        .board-shell {
+            margin-top: 10px;
+            padding: 16px 14px 18px;
+            border-radius: var(--radius-lg);
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            background:
+                    radial-gradient(circle at top left,
+                    rgba(148, 163, 184, 0.20),
+                    rgba(15, 23, 42, 0.98));
+            box-shadow: var(--shadow-soft);
+            backdrop-filter: blur(22px);
+        }
+
+        .board-description-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            font-size: 13px;
+            color: var(--text-soft);
+            margin-bottom: 14px;
+            gap: 10px;
+        }
+
         .columns {
             display: flex;
-            gap: 1rem;
+            align-items: flex-start;
+            gap: 12px;
+            overflow-x: auto;
+            padding-bottom: 4px;
         }
+
         .column {
-            flex: 1;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            padding: 1rem;
-            min-height: 200px;
-            background: #f9f9f9;
+            min-width: 260px;
+            max-width: 280px;
+            flex: 0 0 auto;
+            border-radius: 16px;
+            background: radial-gradient(circle at top left,
+            rgba(15, 23, 42, 0.93),
+            rgba(15, 23, 42, 0.98));
+            border: 1px solid rgba(148, 163, 184, 0.45);
+            padding: 9px 9px 12px;
         }
-        .column h3 {
-            margin-top: 0;
+
+        .column-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
         }
+
+        .column-title {
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+        }
+
+        .column-count {
+            font-size: 11px;
+            color: var(--text-soft);
+        }
+
         .story-list {
             display: flex;
             flex-direction: column;
-            gap: 0.5rem;
-            min-height: 150px;
+            gap: 8px;
+            min-height: 120px;
         }
+
         .story-card {
-            background: #fff;
-            border: 1px solid #bbb;
-            border-radius: 4px;
-            padding: 0.5rem 0.75rem;
+            background:
+                    radial-gradient(circle at top left,
+                    rgba(148, 163, 184, 0.2),
+                    rgba(15, 23, 42, 1));
+            border-radius: 12px;
+            border: 1px solid rgba(148, 163, 184, 0.55);
+            padding: 8px 9px;
             cursor: grab;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+            box-shadow: 0 10px 26px rgba(15, 23, 42, 0.95);
+            font-size: 13px;
         }
+
         .story-card.dragging {
-            opacity: 0.5;
+            opacity: 0.45;
+            border-style: dashed;
         }
+
         .story-list.drag-over {
-            border: 2px dashed #0074d9;
-            border-radius: 4px;
+            border-radius: 12px;
+            border: 2px dashed rgba(129, 140, 248, 0.95);
+            background: rgba(15, 23, 42, 0.7);
         }
+
         .placeholder {
-            color: #777;
+            color: var(--text-soft);
             font-style: italic;
-        }
-        a.back {
-            display: inline-block;
-            margin-bottom: 1rem;
+            font-size: 12px;
         }
     </style>
 </head>
 <body th:data-board-id="${board.id}">
-<a class="back" th:href="@{/boards}">&larr; Back to boards</a>
-<h1 th:text="${board.name}">Board name</h1>
-<p th:text="${board.description} ?: 'No description yet.'">Board description</p>
+<div class="page-shell">
+    <div class="header-row">
+        <a class="back-link" th:href="@{/boards}">
+            <span class="icon">&larr;</span>
+            <span>All boards</span>
+        </a>
 
-<p>
-    <a th:href="@{'/boards/' + ${board.id} + '/stories/new'}">+ Create story</a>
-    <span style="padding: 0 10px;">|</span>
-    <a th:href="@{'/boards/' + ${board.id} + '/columns/new'}">+ Create column</a>
-</p>
+        <div class="board-heading">
+            <h1 class="board-title" th:text="${board.name}">Board name</h1>
+            <p class="board-subtitle"
+               th:text="${board.description} ?: 'No description yet.'">
+                Board description
+            </p>
+        </div>
 
-<div class="columns">
-    <div class="column" th:each="column : ${allBoardColumns}">
-
-        <h3 th:text="${column.name}">Column</h3>
-
-        <div class="story-list" th:attr="data-column=${column.name}">
-
-
-            <th:block th:each="entry : ${columnEntries}">
-                <th:block th:if="${entry.key.displayName == column.name}">
-                    <div class="story-card"
-                         draggable="true"
-                         th:each="story : ${entry.value}"
-                         th:text="${story.name}"
-                         th:attr="data-story-id=${story.id}">
-                    </div>
-                    <p class="placeholder" th:if="${#lists.isEmpty(entry.value)}">No stories yet.</p>
-                </th:block>
-            </th:block>
+        <div class="board-meta-chip">
+            <span class="board-meta-chip-dot"></span>
+            <span>Kanban · Stories</span>
         </div>
     </div>
+
+    <div class="actions-row" style="margin-bottom: 10px;">
+        <a class="btn-primary" th:href="@{'/boards/' + ${board.id} + '/stories/new'}">
+            <span class="icon">＋</span>
+            <span>New story</span>
+        </a>
+        <a class="btn-ghost" th:href="@{'/boards/' + ${board.id} + '/columns/new'}">
+            <span class="icon">▤</span>
+            <span>Add column</span>
+        </a>
+    </div>
+
+    <section class="board-shell">
+        <div class="board-description-row">
+            <span>Drag stories between columns to update their status.</span>
+        </div>
+
+        <div class="columns">
+            <div class="column" th:each="column : ${allBoardColumns}">
+                <div class="column-header">
+                    <div class="column-title" th:text="${column.name}">Column</div>
+                    <div class="column-count">
+                        <!-- Count stories that match this column -->
+                        <span th:text="${#lists.size(#lists.select(columnEntries, e -> e.key.displayName == column.name))} + ' lanes'">
+                            0 lanes
+                        </span>
+                    </div>
+                </div>
+
+                <div class="story-list" th:attr="data-column=${column.name}">
+                    <th:block th:each="entry : ${columnEntries}">
+                        <th:block th:if="${entry.key.displayName == column.name}">
+                            <div class="story-card"
+                                 draggable="true"
+                                 th:each="story : ${entry.value}"
+                                 th:text="${story.name}"
+                                 th:attr="data-story-id=${story.id}">
+                            </div>
+                            <p class="placeholder" th:if="${#lists.isEmpty(entry.value)}">No stories yet.</p>
+                        </th:block>
+                    </th:block>
+                </div>
+            </div>
+        </div>
+    </section>
 </div>
 <script>
     document.addEventListener('DOMContentLoaded', () => {
