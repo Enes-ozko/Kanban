@@ -37,18 +37,22 @@ compile:
     - mvn $MAVEN_CLI_OPTS clean compile
 
 # --- Job 2: Tests Unitaires + Couverture (Jacoco) ---
+# ... (début du fichier)
+
 unit-test:
   stage: test
   script:
-    # On lance 'verify' pour déclencher le 'check' Jacoco
-    - mvn $MAVEN_CLI_OPTS verify
+    # AVANT : - mvn $MAVEN_CLI_OPTS verify (Lançait tout)
+    # APRES : On utilise 'test' pour ne lancer QUE les tests unitaires (*Test.java)
+    - mvn $MAVEN_CLI_OPTS test
   artifacts:
     reports:
       junit:
         - "**/target/surefire-reports/TEST-*.xml"
-    # On publie le rapport HTML de Jacoco
     paths:
       - "**/target/site/jacoco/**"
+
+# ... (reste du fichier)
 integration-test:
   stage: integration-test
   image: maven:3-eclipse-temurin-21-alpine
