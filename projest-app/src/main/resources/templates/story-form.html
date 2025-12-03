@@ -194,9 +194,8 @@
                 <label for="column">Initial column</label>
                 <select id="column" name="column">
                     <option th:each="column : ${columns}"
-                            th:value="${column.name()}"
-                            th:text="${column.displayName}"
-                            th:selected="${column.name() == 'BACKLOG'}">
+                            th:value="${column.id}"
+                            th:text="${column.name}">
                     </option>
                 </select>
             </div>

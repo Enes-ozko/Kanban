@@ -15,7 +15,6 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.Board;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Story;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
-
 @Controller
 @RequestMapping("/boards/{boardId}/stories")
 public class StoryController {
@@ -26,25 +25,21 @@ public class StoryController {
     @GetMapping("/new")
     public ModelAndView showCreateForm(@PathVariable("boardId") long boardId) {
         Board board = repoFactory.getBoardRepo().find(boardId);
-        if (board == null) {
-            return new ModelAndView("redirect:/boards");
-        }
+        if (board == null) return new ModelAndView("redirect:/boards");
 
         ModelAndView mav = new ModelAndView("story-form");
         mav.addObject("board", board);
-        mav.addObject("columns", Arrays.asList(StoryColumn.values()));
+        mav.addObject("columns", repoFactory.getBoardColumnRepo().findByBoardId(boardId));
         return mav;
     }
 
     @PostMapping
     public ModelAndView createStory(@PathVariable("boardId") long boardId,
-            @RequestParam("name") String name,
-            @RequestParam(value = "column", required = false) StoryColumn column) {
+                                    @RequestParam("name") String name,
+                                    @RequestParam(value = "column", required = false) long columnId) {
 
         Board board = repoFactory.getBoardRepo().find(boardId);
-        if (board == null) {
-            return new ModelAndView("redirect:/boards");
-        }
+        if (board == null) return new ModelAndView("redirect:/boards");
 
         if (name == null || name.isBlank()) {
             ModelAndView mav = showCreateForm(boardId);
@@ -52,10 +47,10 @@ public class StoryController {
             return mav;
         }
 
-        Story story = new Story(boardId, name.trim(), column);
+        Story story = new Story(boardId, name.trim(), columnId);
         repoFactory.getStoryRepo().persist(story);
+
         return new ModelAndView("redirect:/boards/" + boardId);
     }
 }
-
 
