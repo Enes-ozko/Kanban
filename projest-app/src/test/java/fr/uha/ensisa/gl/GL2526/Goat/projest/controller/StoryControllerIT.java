@@ -15,7 +15,6 @@ import static org.junit.jupiter.api.Assertions.*;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class StoryControllerIT {
 
-    //blabla
     private WebDriver driver;
     private String host;
     private String port;
@@ -23,21 +22,17 @@ public class StoryControllerIT {
     @BeforeAll
     public void setupWebDriver() throws java.net.MalformedURLException {
         host = System.getProperty("host", "localhost");
-        port = System.getProperty("servlet.port", "9091"); // Ensure this matches your server port
+        port = System.getProperty("servlet.port", "9091");
 
-        // 1. Get the property passed from GitLab CI
         String remoteProperty = System.getProperty("selenium.remote.browser");
 
-        // Debugging: Print to console to see what's happening in GitLab logs
         System.out.println("DEBUG: selenium.remote.browser = " + remoteProperty);
 
         ChromeOptions options = new ChromeOptions();
         options.addArguments("--remote-allow-origins=*");
 
-        // 2. Robust check: Check if property exists AND is "true"
         if (remoteProperty != null && "true".equalsIgnoreCase(remoteProperty)) {
             System.out.println("DEBUG: Running in REMOTE mode (GitLab)");
-            // Connect to the 'selenium' service defined in .gitlab-ci.yml
             driver = new org.openqa.selenium.remote.RemoteWebDriver(
                     new java.net.URL("http://selenium:4444"),
                     options

@@ -37,7 +37,7 @@ public class BoardColumnRepoMemTest {
         long colId = col.getId();
 
         col.setName("Updated Name");
-        sut.persist(col); // Persiste à nouveau le même objet
+        sut.persist(col);
 
         assertEquals(1, sut.findByBoardId(1L).size(), "La taille ne doit pas changer.");
         assertEquals("Updated Name", sut.find(colId).getName(), "Le nom doit être mis à jour.");
@@ -65,9 +65,8 @@ public class BoardColumnRepoMemTest {
     @DisplayName("FindByBoardId doit retourner les colonnes triées par position")
     void findByBoardId_should_return_sorted_list() {
         long boardAId = 10L;
-        long boardBId = 20L; // Pour tester le filtrage
+        long boardBId = 20L;
 
-        // Colonnes du Board A (ajoutées dans un ordre non séquentiel)
         sut.persist(new BoardColumn(boardAId, "Done", 3)); // Position 3
         sut.persist(new BoardColumn(boardAId, "To Do", 1)); // Position 1
         sut.persist(new BoardColumn(boardAId, "In Progress", 2)); // Position 2

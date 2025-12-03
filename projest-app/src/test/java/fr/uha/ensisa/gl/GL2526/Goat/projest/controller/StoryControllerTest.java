@@ -37,7 +37,7 @@ public class StoryControllerTest {
     private StoryRepo mockStoryRepo;
 
     @Mock
-    private BoardColumnRepo mockBoardColumnRepo; // Nouveau Mock pour les colonnes
+    private BoardColumnRepo mockBoardColumnRepo;
 
     @InjectMocks
     private StoryController sut;
@@ -46,13 +46,9 @@ public class StoryControllerTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
 
-        // Configuration de la Factory pour renvoyer tous les Repos mockés
         when(mockRepoFactory.getBoardRepo()).thenReturn(mockBoardRepo);
         when(mockRepoFactory.getStoryRepo()).thenReturn(mockStoryRepo);
-        when(mockRepoFactory.getBoardColumnRepo()).thenReturn(mockBoardColumnRepo); // Ajout crucial
-
-        // Pour éviter d'autres NPE si le contrôleur itère sur les colonnes,
-        // on retourne une liste vide par défaut quand on cherche les colonnes d'un board.
+        when(mockRepoFactory.getBoardColumnRepo()).thenReturn(mockBoardColumnRepo);
         when(mockBoardColumnRepo.findByBoardId(anyLong())).thenReturn(Collections.emptyList());
     }
 
@@ -74,27 +70,23 @@ public class StoryControllerTest {
     @Test
     @DisplayName("UT_02: Doit rediriger vers la liste des boards si le board n'existe pas (GET)")
     void showCreateForm_should_redirect_if_board_missing() {
-        // GIVEN
         when(mockBoardRepo.find(TEST_BOARD_ID)).thenReturn(null);
 
-        // WHEN
         ModelAndView result = sut.showCreateForm(TEST_BOARD_ID);
 
-        // THEN
         assertEquals("redirect:/boards", result.getViewName());
     }
 
     @Test
     @DisplayName("UT_03: Doit créer et persister une Story valide")
     void createStory_should_persist_and_redirect() {
-        // GIVEN
+
         String storyName = "Nouvelle fonctionnalité";
         when(mockBoardRepo.find(TEST_BOARD_ID)).thenReturn(new Board("Test Board"));
 
-        // WHEN
+
         ModelAndView result = sut.createStory(TEST_BOARD_ID, storyName, COLUMN_BACKLOG_ID);
 
-        // THEN
         assertEquals("redirect:/boards/" + TEST_BOARD_ID, result.getViewName());
         verify(mockStoryRepo, times(1)).persist(any(Story.class));
     }
@@ -102,14 +94,11 @@ public class StoryControllerTest {
     @Test
     @DisplayName("UT_04: Ne doit pas créer de Story si le nom est vide (Validation)")
     void createStory_should_fail_if_name_is_blank() {
-        // GIVEN
         String emptyName = "   ";
         when(mockBoardRepo.find(TEST_BOARD_ID)).thenReturn(new Board("Test Board"));
 
-        // WHEN
         ModelAndView result = sut.createStory(TEST_BOARD_ID, emptyName, COLUMN_BACKLOG_ID);
 
-        // THEN
         assertEquals("story-form", result.getViewName());
         assertTrue(result.getModel().containsKey("error"), "Un message d'erreur doit être présent");
         verify(mockStoryRepo, never()).persist(any(Story.class));
@@ -118,13 +107,10 @@ public class StoryControllerTest {
     @Test
     @DisplayName("UT_05: Doit rediriger vers la liste des boards si le board n'existe pas (POST)")
     void createStory_should_redirect_if_board_missing() {
-        // GIVEN
         when(mockBoardRepo.find(TEST_BOARD_ID)).thenReturn(null);
 
-        // WHEN
         ModelAndView result = sut.createStory(TEST_BOARD_ID, "Story Fantôme", COLUMN_BACKLOG_ID);
 
-        // THEN
         assertEquals("redirect:/boards", result.getViewName());
         verify(mockStoryRepo, never()).persist(any());
     }

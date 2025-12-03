@@ -58,7 +58,6 @@
 
     <build>
         <plugins>
-            <!-- ================== Compiler Plugin ================== -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
@@ -69,7 +68,7 @@
             </plugin>
 
 
-            <!-- ================== SUREFIRE (tests unitaires) ================== -->
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
@@ -81,7 +80,7 @@
                 </configuration>
             </plugin>
 
-            <!-- ================== FAILSAFE (tests d'intÃ©gration) ================== -->
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
@@ -102,7 +101,7 @@
                 </executions>
             </plugin>
 
-            <!-- ================== JACOCO (couverture de code) ================== -->
+
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
@@ -135,7 +134,7 @@
                                         <limit>
                                             <counter>INSTRUCTION</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.01</minimum>
+                                            <minimum>0.9</minimum>
                                         </limit>
                                     </limits>
                                 </rule>
@@ -145,7 +144,6 @@
                 </executions>
             </plugin>
 
-            <!-- ================== PITEST ================== -->
             <plugin>
                 <groupId>org.pitest</groupId>
                 <artifactId>pitest-maven</artifactId>
@@ -167,7 +165,6 @@
                 </configuration>
             </plugin>
 
-            <!-- ================== SpotBugs ================== -->
             <plugin>
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-maven-plugin</artifactId>
