@@ -74,7 +74,6 @@ public class StoryControllerIT {
 
         driver.findElement(By.id("storyName")).sendKeys("Corriger le bug login");
 
-        Select columnSelect = new Select(driver.findElement(By.id("column")));
 
         driver.findElement(By.cssSelector("button[type='submit']")).click();
 

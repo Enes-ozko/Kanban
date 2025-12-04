@@ -88,9 +88,9 @@ public class BoardControllerIT {
 
         String pageSource = driver.getPageSource();
         assertTrue(pageSource.contains("board"), "La page /boards/{id} ne semble pas afficher un board");
-        assertTrue(pageSource.contains("To do") || pageSource.contains("Backlog"),
+        // Modification ici : "To do" n'existe plus, on cherche "BACKLOG"
+        assertTrue(pageSource.contains("BACKLOG"),
                 "Les colonnes par défaut ne sont pas présentes sur la page");
     }
-
 
 }
