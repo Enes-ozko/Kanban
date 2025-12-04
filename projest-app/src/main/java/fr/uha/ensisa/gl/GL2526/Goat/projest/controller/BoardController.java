@@ -53,7 +53,7 @@ public class BoardController {
         repoFactory.getBoardRepo().persist(board);
 
         createDefaultColumnsIfEmpty(board.getId());
-        seedDemoStories(board.getId());
+
 
         return "redirect:/boards";
     }
@@ -66,7 +66,7 @@ public class BoardController {
         }
 
         List<BoardColumn> dynamicColumns = createDefaultColumnsIfEmpty(id);
-        seedDemoStories(id);
+
 
         List<Story> stories = repoFactory.getStoryRepo()
                 .findByBoard(id)
@@ -123,19 +123,5 @@ public class BoardController {
         return (List<BoardColumn>) repoFactory.getBoardColumnRepo().findByBoardId(boardId);
     }
 
-    private void seedDemoStories(long boardId) {
-        StoryRepo storyRepo = repoFactory.getStoryRepo();
-        if (!storyRepo.findByBoard(boardId).isEmpty()) return;
 
-        List<BoardColumn> columns = (List<BoardColumn>) repoFactory.getBoardColumnRepo().findByBoardId(boardId);
-        if (columns.isEmpty()) return;
-
-        long firstColumnId = columns.get(0).getId();
-        List<Story> demoStories = List.of(
-                new Story(boardId, "Registration flow broken", firstColumnId),
-                new Story(boardId, "Payment retries fail intermittently", firstColumnId),
-                new Story(boardId, "Update avatar API too slow", firstColumnId)
-        );
-        demoStories.forEach(storyRepo::persist);
-    }
 }
