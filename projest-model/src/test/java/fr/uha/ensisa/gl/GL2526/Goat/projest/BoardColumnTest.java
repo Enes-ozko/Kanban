@@ -12,7 +12,6 @@ public class BoardColumnTest {
 
         BoardColumn column = new BoardColumn();
 
-
         assertNotNull(column, "L'objet BoardColumn ne devrait pas être null.");
         assertEquals(0L, column.getId(), "L'ID doit être initialisé à 0 par défaut.");
     }
@@ -23,12 +22,13 @@ public class BoardColumnTest {
         long expectedBoardId = 5L;
         String expectedName = "To Review";
         int expectedPosition = 3;
-
-        BoardColumn column = new BoardColumn(expectedBoardId, expectedName, expectedPosition);
+        int expectedMaxStories = 0; // NOUVEAU : Valeur attendue pour maxStories
+        BoardColumn column = new BoardColumn(expectedBoardId, expectedName, expectedPosition, expectedMaxStories);
 
         assertEquals(expectedBoardId, column.getBoardId(), "Le Board ID est incorrect.");
         assertEquals(expectedName, column.getName(), "Le nom est incorrect.");
         assertEquals(expectedPosition, column.getPosition(), "La position est incorrecte.");
+        assertEquals(expectedMaxStories, column.getMaxStories(), "Le maxStories est incorrect."); // NOUVEAU
         assertEquals(0L, column.getId(), "L'ID ne doit pas être initialisé par le constructeur avec arguments.");
     }
 
@@ -40,15 +40,18 @@ public class BoardColumnTest {
         long newBoardId = 20L;
         String newName = "Deployed";
         int newPosition = 5;
+        int newMaxStories = 10;
 
         column.setId(newId);
         column.setBoardId(newBoardId);
         column.setName(newName);
         column.setPosition(newPosition);
+        column.setMaxStories(newMaxStories);
 
         assertEquals(newId, column.getId(), "SetId et getId ne fonctionnent pas.");
         assertEquals(newBoardId, column.getBoardId(), "SetBoardId et getBoardId ne fonctionnent pas.");
         assertEquals(newName, column.getName(), "SetName et getName ne fonctionnent pas.");
         assertEquals(newPosition, column.getPosition(), "SetPosition et getPosition ne fonctionnent pas.");
+        assertEquals(newMaxStories, column.getMaxStories(), "SetMaxStories et getMaxStories ne fonctionnent pas."); // NOUVEAU
     }
 }

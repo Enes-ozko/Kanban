@@ -30,7 +30,8 @@ public class BoardColumnController {
     @PostMapping
     public RedirectView create(
             @PathVariable("boardId") long boardId,
-            @RequestParam("name") String name) {
+            @RequestParam("name") String name,
+            @RequestParam(value = "maxStories", defaultValue = "0") int maxStories) {
 
         if (name == null || name.isBlank()) {
             return new RedirectView("/boards/" + boardId);
@@ -43,7 +44,7 @@ public class BoardColumnController {
                 .max()
                 .orElse(0);
 
-        BoardColumn newColumn = new BoardColumn(boardId, name.trim(), (int) (lastPosition + 1));
+        BoardColumn newColumn = new BoardColumn(boardId, name.trim(), (int) (lastPosition + 1), maxStories);
         repoFactory.getBoardColumnRepo().persist(newColumn);
 
         return new RedirectView("/boards/" + boardId);

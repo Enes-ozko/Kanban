@@ -24,6 +24,7 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.Story;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
+
 @Controller
 @RequestMapping("/boards")
 public class BoardController {
@@ -54,7 +55,6 @@ public class BoardController {
 
         createDefaultColumnsIfEmpty(board.getId());
 
-
         return "redirect:/boards";
     }
 
@@ -66,7 +66,6 @@ public class BoardController {
         }
 
         List<BoardColumn> dynamicColumns = createDefaultColumnsIfEmpty(id);
-
 
         List<Story> stories = repoFactory.getStoryRepo()
                 .findByBoard(id)
@@ -89,27 +88,7 @@ public class BoardController {
         return modelAndView;
     }
 
-    @PostMapping("/{boardId}/stories/{storyId}/move")
-    @ResponseBody
-    public ResponseEntity<?> moveStory(@PathVariable("boardId") long boardId,
-                                       @PathVariable("storyId") long storyId,
-                                       @RequestParam("columnId") long columnId) {
 
-        Story story = repoFactory.getStoryRepo().find(storyId);
-        if (story == null || story.getBoardId() != boardId) {
-            return ResponseEntity.notFound().build();
-        }
-
-        BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(columnId);
-        if (targetColumn == null || targetColumn.getBoardId() != boardId) {
-            return ResponseEntity.badRequest().body("Unknown column: " + columnId);
-        }
-
-        story.setColumnId(columnId);
-        repoFactory.getStoryRepo().persist(story);
-
-        return ResponseEntity.ok().build();
-    }
 
     private List<BoardColumn> createDefaultColumnsIfEmpty(long boardId) {
         List<BoardColumn> columns = (List<BoardColumn>) repoFactory.getBoardColumnRepo().findByBoardId(boardId);
@@ -117,11 +96,9 @@ public class BoardController {
 
         int position = 1;
         for (StoryColumn staticColumn : StoryColumn.values()) {
-            BoardColumn column = new BoardColumn(boardId, staticColumn.getDisplayName(), position++);
+            BoardColumn column = new BoardColumn(boardId, staticColumn.getDisplayName(), position++, 0);
             repoFactory.getBoardColumnRepo().persist(column);
         }
         return (List<BoardColumn>) repoFactory.getBoardColumnRepo().findByBoardId(boardId);
     }
-
-
 }
