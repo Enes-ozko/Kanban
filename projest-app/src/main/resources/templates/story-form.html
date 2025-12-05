@@ -124,14 +124,31 @@
             transform: translateY(-1px);
         }
 
-        .error {
-            margin: 0;
-            padding: 8px 12px;
+        .error-banner {
+            margin-bottom: 20px;
+            padding: 16px 20px;
             border-radius: var(--radius-md);
-            background: rgba(239, 68, 68, 0.15);
-            border: 1px solid rgba(239, 68, 68, 0.4);
+            /* Fond rouge sombre translucide */
+            background: rgba(127, 29, 29, 0.4);
+            /* Bordure rouge plus claire */
+            border: 1px solid rgba(248, 113, 113, 0.3);
+            /* Texte rouge clair */
             color: #fecaca;
-            font-size: 13px;
+            font-size: 14px;
+            font-weight: 500;
+            line-height: 1.5;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(8px);
+            /* Petite animation d'apparition */
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
         }
 
         .actions-row {
@@ -178,7 +195,9 @@
             for <strong th:text="${board.name}">Board</strong>
         </p>
 
-        <p class="error" th:if="${error}" th:text="${error}"></p>
+        <div class="error-banner" th:if="${error}">
+            <span th:text="${error}">Error message placeholder</span>
+        </div>
 
         <form th:action="@{'/boards/' + ${board.id} + '/stories'}" method="post">
             <div class="field">

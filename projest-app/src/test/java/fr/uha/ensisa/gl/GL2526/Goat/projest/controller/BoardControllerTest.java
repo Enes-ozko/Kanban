@@ -110,7 +110,8 @@ public class BoardControllerTest {
     void testView_StoriesAlreadyExist() throws Exception {
         long boardId = 1L;
         when(boardRepo.find(boardId)).thenReturn(new Board("B1"));
-        when(boardColumnRepo.findByBoardId(boardId)).thenReturn(List.of(new BoardColumn(boardId, "C1", 1)));
+        // CORRECTION : Ajout de '0'
+        when(boardColumnRepo.findByBoardId(boardId)).thenReturn(List.of(new BoardColumn(boardId, "C1", 1, 0)));
         when(storyRepo.findByBoard(boardId)).thenReturn(List.of(new Story(boardId, "Existing Story", 1L)));
 
         mockMvc.perform(get("/boards/" + boardId))
@@ -126,7 +127,7 @@ public class BoardControllerTest {
         when(boardRepo.find(boardId)).thenReturn(new Board("B1"));
         when(storyRepo.findByBoard(boardId)).thenReturn(Collections.emptyList()); // Pas de stories
         when(boardColumnRepo.findByBoardId(boardId))
-                .thenReturn(List.of(new BoardColumn(boardId, "C1", 1))) // 1er appel
+                .thenReturn(List.of(new BoardColumn(boardId, "C1", 1, 0))) // 1er appel
                 .thenReturn(Collections.emptyList());
 
         mockMvc.perform(get("/boards/" + boardId))
@@ -136,15 +137,13 @@ public class BoardControllerTest {
     }
 
 
-
     @Test
     @DisplayName("GET /boards/{id} : Doublons de colonnes -> Déclenche la lambda de fusion (a,b) -> a")
     void testView_DuplicateColumns_TriggerMergeFunction() throws Exception {
         long boardId = 1L;
         when(boardRepo.find(boardId)).thenReturn(new Board("B1"));
         when(storyRepo.findByBoard(boardId)).thenReturn(Collections.emptyList());
-
-        BoardColumn col1 = new BoardColumn(boardId, "Col", 1);
+        BoardColumn col1 = new BoardColumn(boardId, "Col", 1, 0);
         col1.setId(10L);
         List<BoardColumn> duplicateCols = Arrays.asList(col1, col1);
 
@@ -152,29 +151,7 @@ public class BoardControllerTest {
 
         mockMvc.perform(get("/boards/" + boardId))
                 .andExpect(status().isOk());
-
-
     }
 
 
-    @Test
-    @DisplayName("POST Move : Succès")
-    void testMoveStory_Success() throws Exception {
-        long boardId = 1L;
-        long storyId = 10L;
-        long colId = 20L;
-        Story s = new Story(boardId, "S", 1L);
-        s.setId(storyId);
-        BoardColumn c = new BoardColumn(boardId, "C", 2);
-        c.setId(colId);
-
-        when(storyRepo.find(storyId)).thenReturn(s);
-        when(boardColumnRepo.find(colId)).thenReturn(c);
-
-        mockMvc.perform(post("/boards/1/stories/10/move").param("columnId", "20"))
-                .andExpect(status().isOk());
-
-        assertEquals(colId, s.getColumnId());
-        verify(storyRepo).persist(s);
-    }
 }

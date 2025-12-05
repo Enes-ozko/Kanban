@@ -264,6 +264,34 @@
             font-style: italic;
             font-size: 12px;
         }
+
+        .toast-notification {
+            visibility: hidden;
+            min-width: 300px;
+            background: rgba(127, 29, 29, 0.9); /* Fond rouge sombre semi-transparent */
+            color: #fecaca;
+            text-align: center;
+            border-radius: 50px; /* Bords très ronds */
+            padding: 16px;
+            position: fixed;
+            z-index: 1000;
+            left: 50%;
+            bottom: 30px;
+            transform: translateX(-50%);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(248, 113, 113, 0.3);
+            backdrop-filter: blur(10px);
+            font-size: 14px;
+            font-weight: 500;
+            opacity: 0;
+            transition: opacity 0.3s, bottom 0.3s;
+        }
+
+        .toast-notification.show {
+            visibility: visible;
+            opacity: 1;
+            bottom: 50px; /* Petite animation de montée */
+        }
     </style>
 </head>
 <body th:data-board-id="${board.id}">
@@ -305,20 +333,21 @@
         </div>
 
         <div class="columns">
-            <!-- Iterate directly over the map entries: key = BoardColumn, value = List<Story> -->
             <div class="column"
                  th:each="entry : ${columnEntries}"
                  th:with="column=${entry.key}, stories=${entry.value}">
                 <div class="column-header">
                     <div class="column-title" th:text="${column.name}">Column</div>
                     <div class="column-count">
-                        <span th:text="${#lists.size(stories)} + ' stories'">
-                            0 stories
-                        </span>
+                        <span th:text="${#lists.size(stories)}">0</span>
+
+                        <span th:if="${column.maxStories > 0}" th:text="' / ' + ${column.maxStories}"></span>
+
+                        <span> stories</span>
                     </div>
                 </div>
 
-                <div class="story-list" th:attr="data-column-id=${column.id}">
+                <div class="story-list" th:attr="data-column-id=${column.id}, data-max-stories=${column.maxStories}">
                     <div class="story-card"
                          draggable="true"
                          th:each="story : ${stories}"
@@ -335,6 +364,17 @@
     document.addEventListener('DOMContentLoaded', () => {
         let draggedId = null;
         const boardId = document.body.dataset.boardId;
+        const updateColumnCounts = () => {
+            document.querySelectorAll('.column').forEach(column => {
+                const list = column.querySelector('.story-list');
+                const count = list.querySelectorAll('.story-card').length;
+                const countSpan = column.querySelector('.column-count span:first-child');
+                if (countSpan) {
+                    countSpan.innerText = count;
+                }
+            });
+        };
+
         const syncPlaceholders = () => {
             document.querySelectorAll('.story-list').forEach(list => {
                 const placeholder = list.querySelector('.placeholder');
@@ -376,10 +416,24 @@
                 if (!draggedId) {
                     return;
                 }
+                const maxStories = parseInt(list.dataset.maxStories || 0);
+                const currentStories = list.querySelectorAll('.story-card').length;
                 const card = document.querySelector(`[data-story-id="${draggedId}"]`);
+                const oldList = card.parentElement;
+                if (list !== oldList && maxStories > 0 && currentStories >= maxStories) {
+                    const toast = document.getElementById("errorToast");
+                    toast.innerText = "⚠️ Impossible : la colonne a atteint sa limite (" + currentStories + "/" + maxStories + ")";
+                    toast.className = "toast-notification show";
+                    setTimeout(function(){
+                        toast.className = toast.className.replace("show", "");
+                    }, 3000);
+                    return;
+                }
+
                 if (card) {
                     list.appendChild(card);
                     syncPlaceholders();
+                    updateColumnCounts();
 
                     const columnId = list.dataset.columnId;
                     fetch(`/boards/${boardId}/stories/${draggedId}/move`, {
@@ -388,6 +442,14 @@
                             'Content-Type': 'application/x-www-form-urlencoded'
                         },
                         body: new URLSearchParams({columnId})
+                    }).then(response => {
+                        if (!response.ok) {
+                            // Si erreur serveur, on remet le toast d'erreur
+                            const toast = document.getElementById("errorToast");
+                            toast.innerText = "⚠️ Erreur serveur lors du déplacement";
+                            toast.className = "toast-notification show";
+                            setTimeout(() => { location.reload(); }, 1500);
+                        }
                     }).catch(error => console.error('Failed to update story column', error));
                 }
                 draggedId = null;
@@ -395,7 +457,9 @@
         });
 
         syncPlaceholders();
+        updateColumnCounts();
     });
 </script>
+<div id="errorToast" class="toast-notification">Error message</div>
 </body>
 </html>
