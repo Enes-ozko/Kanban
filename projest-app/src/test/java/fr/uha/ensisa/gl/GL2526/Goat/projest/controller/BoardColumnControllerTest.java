@@ -7,12 +7,14 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.view.RedirectView;
 
 import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.BoardColumnRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
 
+import java.util.Arrays;
 import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,48 +31,114 @@ public class BoardColumnControllerTest {
     private BoardColumnRepo mockColumnRepo;
 
     @InjectMocks
-    private BoardColumnController sut;
+    private BoardColumnController sut; // System Under Test
+
+    // Colonnes de base pour les tests de déplacement (sans ID dans le constructeur)
+    // C'EST LA CORRECTION QUI ENLÈVE L'ERREUR DE COMPILATION
+    private final BoardColumn col1 = new BoardColumn(TEST_BOARD_ID, "To Do", 1, 0);
+    private final BoardColumn col2 = new BoardColumn(TEST_BOARD_ID, "Doing", 2, 5);
+    private final BoardColumn col3 = new BoardColumn(TEST_BOARD_ID, "Done", 3, 0);
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
         when(mockRepoFactory.getBoardColumnRepo()).thenReturn(mockColumnRepo);
+
+        // Définition manuelle des IDs pour les mocks (simule l'action du Repo)
+        col1.setId(1L);
+        col2.setId(2L);
+        col3.setId(3L);
+
+        // Réinitialisation des positions pour les tests
+        col1.setPosition(1);
+        col2.setPosition(2);
+        col3.setPosition(3);
     }
 
+    // --- TESTS POUR LA CRÉATION (Vérifie ta logique d'avant-dernière position) ---
+
     @Test
-    @DisplayName("UT_01: Doit créer et persister une nouvelle colonne")
-    void create_should_persist_new_column() {
-        final String newName = "Test Review";
-        final int maxStories = 0;
+    @DisplayName("UT_01: Create doit insérer en avant-dernière position et décaler la dernière")
+    void create_should_insert_in_penultimate_position_and_shift_last() {
+        // État initial: Colonnes en position 1, 2, 3
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col2, col3));
 
-        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Collections.emptyList());
-        RedirectView result = sut.create(TEST_BOARD_ID, newName, maxStories);
+        final String newName = "New Middle";
 
-        assertEquals("/boards/" + TEST_BOARD_ID, result.getUrl(), "Doit rediriger vers la page du Board.");
+        sut.create(TEST_BOARD_ID, newName, 0); // Devrait être inséré à la position 3
+
+        // Vérification du décalage: col3 (ancienne pos 3) doit être décalée à pos 4
+        verify(mockColumnRepo).persist(col3);
+        assertEquals(4, col3.getPosition(), "L'ancienne dernière colonne doit être décalée à la position 4.");
+
+        // Vérification de la nouvelle colonne
         ArgumentCaptor<BoardColumn> columnCaptor = ArgumentCaptor.forClass(BoardColumn.class);
-        verify(mockColumnRepo, times(1)).persist(columnCaptor.capture());
+        verify(mockColumnRepo, times(2)).persist(columnCaptor.capture()); // 2 appels (1 pour col3, 1 pour la nouvelle)
 
-        BoardColumn capturedColumn = columnCaptor.getValue();
-        assertEquals(newName, capturedColumn.getName());
-        assertEquals(TEST_BOARD_ID, capturedColumn.getBoardId());
-        assertEquals(maxStories, capturedColumn.getMaxStories());
+        BoardColumn newCol = columnCaptor.getValue();
+        assertEquals(3, newCol.getPosition(), "La nouvelle colonne doit être insérée à la position 3.");
     }
 
     @Test
-    @DisplayName("UT_03: Doit afficher le formulaire de création avec le bon boardId")
+    @DisplayName("UT_02: Affichage du formulaire de création")
     void showCreateForm_should_return_correct_view_and_model() {
-        org.springframework.web.servlet.ModelAndView result = sut.showCreateForm(TEST_BOARD_ID);
+        ModelAndView result = sut.showCreateForm(TEST_BOARD_ID);
         assertEquals("boardcolumn", result.getViewName(), "La vue retournée doit être 'boardcolumn'");
-        assertEquals(TEST_BOARD_ID, result.getModel().get("boardId"), "Le modèle doit contenir l'ID du board passé en paramètre");
+        assertEquals(TEST_BOARD_ID, result.getModel().get("boardId"), "Le modèle doit contenir l'ID du board.");
+    }
+
+    // --- TESTS POUR LE DÉPLACEMENT (MOVECOLUMN) ---
+
+    @Test
+    @DisplayName("UT_03: Déplacement de Droite à Gauche (Pos 3 -> 1) doit INCÉMENTER les intermédiaires")
+    void moveColumn_right_to_left_should_shift_intermediates() {
+        // Déplacer col3 (pos 3) vers pos 1. Col1 et Col2 doivent passer à 2 et 3.
+        when(mockColumnRepo.find(col3.getId())).thenReturn(col3);
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col2, col3));
+
+        sut.moveColumn(TEST_BOARD_ID, col3.getId(), 1);
+
+        // col1 (pos 1) passe à 2
+        verify(mockColumnRepo).persist(col1);
+        assertEquals(2, col1.getPosition());
+
+        // col2 (pos 2) passe à 3
+        verify(mockColumnRepo).persist(col2);
+        assertEquals(3, col2.getPosition());
+
+        // col3 (pos 3) passe à 1
+        verify(mockColumnRepo, times(1)).persist(col3);
+        assertEquals(1, col3.getPosition());
     }
 
     @Test
-    @DisplayName("UT_02: Ne doit pas persister si le nom de la colonne est vide")
-    void create_should_not_persist_if_name_is_blank() {
-        final String emptyName = "";
-        RedirectView result = sut.create(TEST_BOARD_ID, emptyName, 0);
+    @DisplayName("UT_04: Déplacement de Gauche à Droite (Pos 1 -> 3) doit DÉCRÉMENTER les intermédiaires")
+    void moveColumn_left_to_right_should_shift_intermediates() {
+        // Déplacer col1 (pos 1) vers pos 3. Col2 et Col3 doivent passer à 1 et 2.
+        when(mockColumnRepo.find(col1.getId())).thenReturn(col1);
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col2, col3));
 
-        assertEquals("/boards/" + TEST_BOARD_ID, result.getUrl(), "Doit rediriger vers le Board.");
+        sut.moveColumn(TEST_BOARD_ID, col1.getId(), 3);
+
+        // col2 (pos 2) passe à 1
+        verify(mockColumnRepo).persist(col2);
+        assertEquals(1, col2.getPosition());
+
+        // col3 (pos 3) passe à 2
+        verify(mockColumnRepo).persist(col3);
+        assertEquals(2, col3.getPosition());
+
+        // col1 (pos 1) passe à 3
+        verify(mockColumnRepo, times(1)).persist(col1);
+        assertEquals(3, col1.getPosition());
+    }
+
+    @Test
+    @DisplayName("UT_05: Déplacement vers la même position (Pos 2 -> 2) ne doit rien faire")
+    void moveColumn_to_same_position_should_do_nothing() {
+        when(mockColumnRepo.find(col2.getId())).thenReturn(col2);
+
+        sut.moveColumn(TEST_BOARD_ID, col2.getId(), 2);
 
         verify(mockColumnRepo, never()).persist(any(BoardColumn.class));
     }

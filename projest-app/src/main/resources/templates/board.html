@@ -206,7 +206,20 @@
             rgba(15, 23, 42, 0.98));
             border: 1px solid rgba(148, 163, 184, 0.45);
             padding: 9px 9px 12px;
+            cursor: grab; /* Ajout pour indiquer que la colonne est déplaçable */
         }
+
+        /* Nouveau CSS pour le drag & drop des colonnes */
+        .column.dragging {
+            opacity: 0.45;
+            border-style: dashed;
+        }
+
+        .column.drag-over-column {
+            border: 2px dashed rgba(129, 140, 248, 0.95);
+            background: rgba(15, 23, 42, 0.7);
+        }
+        /* Fin du nouveau CSS */
 
         .column-header {
             display: flex;
@@ -268,10 +281,10 @@
         .toast-notification {
             visibility: hidden;
             min-width: 300px;
-            background: rgba(127, 29, 29, 0.9); /* Fond rouge sombre semi-transparent */
+            background: rgba(127, 29, 29, 0.9);
             color: #fecaca;
             text-align: center;
-            border-radius: 50px; /* Bords très ronds */
+            border-radius: 50px;
             padding: 16px;
             position: fixed;
             z-index: 1000;
@@ -290,7 +303,7 @@
         .toast-notification.show {
             visibility: visible;
             opacity: 1;
-            bottom: 50px; /* Petite animation de montée */
+            bottom: 50px;
         }
     </style>
 </head>
@@ -329,13 +342,15 @@
 
     <section class="board-shell">
         <div class="board-description-row">
-            <span>Drag stories between columns to update their status.</span>
+            <span>Drag stories between columns to update their status. Drag columns to reorder them.</span>
         </div>
 
         <div class="columns">
             <div class="column"
+                 draggable="true"
                  th:each="entry : ${columnEntries}"
-                 th:with="column=${entry.key}, stories=${entry.value}">
+                 th:with="column=${entry.key}, stories=${entry.value}"
+                 th:attr="data-column-id=${column.id}, data-column-pos=${column.position}">
                 <div class="column-header">
                     <div class="column-title" th:text="${column.name}">Column</div>
                     <div class="column-count">
@@ -362,8 +377,11 @@
 </div>
 <script>
     document.addEventListener('DOMContentLoaded', () => {
-        let draggedId = null;
+        let draggedColumnId = null;
+        let draggedStoryId = null;
         const boardId = document.body.dataset.boardId;
+        const columnsContainer = document.querySelector('.columns');
+
         const updateColumnCounts = () => {
             document.querySelectorAll('.column').forEach(column => {
                 const list = column.querySelector('.story-list');
@@ -389,10 +407,129 @@
             });
         };
 
+        // =================================================================
+        // LOGIQUE DE GLISSER-DÉPOSER POUR LES COLONNES
+        // =================================================================
+        const columns = document.querySelectorAll('.column');
+
+        columns.forEach(column => {
+            // Dragstart: Début du glisser de colonne
+            column.addEventListener('dragstart', event => {
+                // S'assurer que le drag de story n'est pas déclenché à la place
+                if (event.target.closest('.story-card')) {
+                    event.dataTransfer.effectAllowed = 'none';
+                    return;
+                }
+                draggedColumnId = column.dataset.columnId;
+                column.classList.add('dragging');
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', draggedColumnId);
+            });
+
+            // Dragend: Fin du glisser de colonne
+            column.addEventListener('dragend', () => {
+                column.classList.remove('dragging');
+                columns.forEach(c => c.classList.remove('drag-over-column'));
+            });
+
+            // Dragenter & Dragleave pour l'effet visuel
+            column.addEventListener('dragenter', event => {
+                event.preventDefault();
+                if (column.dataset.columnId !== draggedColumnId) {
+                    column.classList.add('drag-over-column');
+                }
+            });
+
+            column.addEventListener('dragleave', () => {
+                column.classList.remove('drag-over-column');
+            });
+        });
+
+        // Drop handler sur le conteneur principal des colonnes
+        columnsContainer.addEventListener('dragover', event => {
+            event.preventDefault(); // Autoriser le drop
+        });
+
+        columnsContainer.addEventListener('drop', event => {
+            // Si le drop vise un élément .story-list, c'est une story (gérée plus bas)
+            if (event.target.closest('.story-list')) {
+                return;
+            }
+
+            event.preventDefault();
+
+            const targetColumnElement = event.target.closest('.column');
+            if (!draggedColumnId || !targetColumnElement) {
+                return;
+            }
+
+            const draggedColumnElement = document.querySelector(`[data-column-id="${draggedColumnId}"]`);
+            if (draggedColumnElement === targetColumnElement) {
+                draggedColumnId = null;
+                return;
+            }
+
+            const targetPosition = parseInt(targetColumnElement.dataset.columnPos);
+
+            let newPosition = targetPosition;
+
+            // Déterminer où insérer (avant ou après) en fonction de la souris
+            const rect = targetColumnElement.getBoundingClientRect();
+            const mouseX = event.clientX;
+
+            if (mouseX < rect.left + rect.width / 2) {
+                // Moitié gauche : Insérer AVANT la cible
+                columnsContainer.insertBefore(draggedColumnElement, targetColumnElement);
+                // La nouvelle position sera celle de la cible
+            } else {
+                // Moitié droite : Insérer APRÈS la cible
+                columnsContainer.insertBefore(draggedColumnElement, targetColumnElement.nextSibling);
+                newPosition = targetPosition + 1;
+
+                // Ajustement si on passe après la dernière colonne visuelle
+                const totalColumns = columnsContainer.querySelectorAll('.column').length;
+                newPosition = Math.min(newPosition, totalColumns);
+            }
+
+            // Mise à jour visuelle des positions dans le DOM pour le prochain drag
+            let currentPos = 1;
+            columnsContainer.querySelectorAll('.column').forEach(col => {
+                 col.dataset.columnPos = currentPos;
+                 currentPos++;
+            });
+
+
+            // Appel au contrôleur Spring (moveColumn)
+            fetch(`/boards/${boardId}/columns/${draggedColumnId}/move`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                },
+                body: new URLSearchParams({
+                    newPosition: newPosition
+                })
+            }).then(response => {
+                if (!response.ok) {
+                    const toast = document.getElementById("errorToast");
+                    toast.innerText = "⚠️ Erreur serveur lors du déplacement de la colonne";
+                    toast.className = "toast-notification show";
+                    setTimeout(() => { location.reload(); }, 1500);
+                } else {
+                    // Rechargement pour assurer que les positions dans le back-end sont répercutées
+                    location.reload();
+                }
+            }).catch(error => console.error('Failed to move column', error));
+
+            draggedColumnId = null;
+        });
+
+        // =================================================================
+        // LOGIQUE DE GLISSER-DÉPOSER POUR LES STORIES (mise à jour)
+        // =================================================================
         const cards = document.querySelectorAll('.story-card');
         cards.forEach(card => {
             card.addEventListener('dragstart', event => {
-                draggedId = card.dataset.storyId;
+                draggedStoryId = card.dataset.storyId;
                 card.classList.add('dragging');
                 event.dataTransfer.effectAllowed = 'move';
             });
@@ -413,13 +550,15 @@
             list.addEventListener('drop', event => {
                 event.preventDefault();
                 list.classList.remove('drag-over');
-                if (!draggedId) {
+                if (!draggedStoryId) {
                     return;
                 }
                 const maxStories = parseInt(list.dataset.maxStories || 0);
                 const currentStories = list.querySelectorAll('.story-card').length;
-                const card = document.querySelector(`[data-story-id="${draggedId}"]`);
+                const card = document.querySelector(`[data-story-id="${draggedStoryId}"]`);
                 const oldList = card.parentElement;
+
+                // Vérification WIP Limit
                 if (list !== oldList && maxStories > 0 && currentStories >= maxStories) {
                     const toast = document.getElementById("errorToast");
                     toast.innerText = "⚠️ Impossible : la colonne a atteint sa limite (" + currentStories + "/" + maxStories + ")";
@@ -427,6 +566,7 @@
                     setTimeout(function(){
                         toast.className = toast.className.replace("show", "");
                     }, 3000);
+                    draggedStoryId = null; // Important pour éviter un appel fetch invalide
                     return;
                 }
 
@@ -436,7 +576,9 @@
                     updateColumnCounts();
 
                     const columnId = list.dataset.columnId;
-                    fetch(`/boards/${boardId}/stories/${draggedId}/move`, {
+                    const storyId = draggedStoryId;
+
+                    fetch(`/boards/${boardId}/stories/${storyId}/move`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/x-www-form-urlencoded'
@@ -444,15 +586,14 @@
                         body: new URLSearchParams({columnId})
                     }).then(response => {
                         if (!response.ok) {
-                            // Si erreur serveur, on remet le toast d'erreur
                             const toast = document.getElementById("errorToast");
-                            toast.innerText = "⚠️ Erreur serveur lors du déplacement";
+                            toast.innerText = "⚠️ Erreur serveur lors du déplacement de la story";
                             toast.className = "toast-notification show";
                             setTimeout(() => { location.reload(); }, 1500);
                         }
                     }).catch(error => console.error('Failed to update story column', error));
                 }
-                draggedId = null;
+                draggedStoryId = null;
             });
         });
 
