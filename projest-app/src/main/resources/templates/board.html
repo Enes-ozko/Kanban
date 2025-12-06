@@ -18,6 +18,9 @@
             --radius-lg: 18px;
             --radius-md: 11px;
             --shadow-soft: 0 22px 55px rgba(15, 23, 42, 0.9);
+
+            /* Variable pour la couleur danger/rouge */
+            --danger-color: #ef4444;
         }
 
         *,
@@ -209,7 +212,7 @@
             cursor: grab; /* Ajout pour indiquer que la colonne est déplaçable */
         }
 
-        /* Nouveau CSS pour le drag & drop des colonnes */
+        /* Styles pour le drag & drop des colonnes */
         .column.dragging {
             opacity: 0.45;
             border-style: dashed;
@@ -228,6 +231,12 @@
             margin-bottom: 8px;
         }
 
+        .column-title-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
         .column-title {
             font-size: 13px;
             font-weight: 600;
@@ -239,6 +248,26 @@
         .column-count {
             font-size: 11px;
             color: var(--text-soft);
+        }
+
+        .btn-delete-column {
+            font-size: 13px; /* Réduit un peu la taille pour l'alignement */
+            font-weight: 600;
+            color: var(--text-main);
+            background: rgba(239, 68, 68, 0.2); /* Rouge semi-transparent */
+            border: 1px solid rgba(239, 68, 68, 0.5);
+            padding: 2px 7px;
+            border-radius: 999px;
+            margin-left: 8px;
+            line-height: 1.2;
+            cursor: pointer;
+            transition: background 0.1s ease, border-color 0.1s ease;
+        }
+
+        .btn-delete-column:hover {
+            background: rgba(239, 68, 68, 0.8); /* Rouge plus opaque au survol */
+            border-color: var(--danger-color);
+            color: #fff;
         }
 
         .story-list {
@@ -300,24 +329,11 @@
             transition: opacity 0.3s, bottom 0.3s;
         }
 
-        .btn-delete-column {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text-main);
-    background: rgba(239, 68, 68, 0.2); /* Rouge semi-transparent */
-    border: 1px solid rgba(239, 68, 68, 0.5);
-    padding: 2px 7px;
-    border-radius: 999px;
-    margin-left: 8px;
-    line-height: 1;
-    transition: background 0.1s ease, color 0.1s ease;
-}
-
-.btn-delete-column:hover {
-    background: rgba(239, 68, 68, 0.8); /* Rouge plus opaque au survol */
-    color: #fff;
-}
-
+        .toast-notification.show {
+            visibility: visible;
+            opacity: 1;
+            bottom: 50px;
+        }
     </style>
 </head>
 <body th:data-board-id="${board.id}">
@@ -365,8 +381,10 @@
                  th:with="column=${entry.key}, stories=${entry.value}"
                  th:attr="data-column-id=${column.id}, data-column-pos=${column.position}">
                 <div class="column-header">
-                    <div style="display: flex; align-items: center; gap: 8px;">
+
+                    <div class="column-title-container">
                         <div class="column-title" th:text="${column.name}">Column</div>
+
                         <div class="column-count">
                             <span th:text="${#lists.size(stories)}">0</span>
                             <span th:if="${column.maxStories > 0}" th:text="' / ' + ${column.maxStories}"></span>
@@ -374,13 +392,23 @@
                         </div>
                     </div>
 
-                    <form th:action="@{'/boards/' + ${board.id} + '/columns/' + ${column.id} + '/delete'}" method="post">
-                        <button type="submit"
-                                class="btn-delete-column"
-                                title="Supprimer la colonne"
-                                onclick="return confirm('Êtes-vous sûr de vouloir supprimer cette colonne ?')"> DELETE
-                        </button>
-                    </form>
+                    <div style="display: flex; align-items: center; gap: 4px;">
+
+                        <a th:href="@{'/boards/' + ${board.id} + '/columns/edit/' + ${column.id}}"
+                           class="btn-ghost"
+                           style="padding: 2px 7px; font-size: 13px; text-decoration: none;">
+                            Edit
+                        </a>
+
+                        <form th:action="@{'/boards/' + ${board.id} + '/columns/' + ${column.id} + '/delete'}" method="post">
+                            <button type="submit"
+                                    class="btn-delete-column"
+                                    title="Supprimer la colonne"
+                                    onclick="if(!confirm('Are you sure you want to delete the column ?')) return false;">
+                                DELETE
+                            </button>
+                        </form>
+                    </div>
                 </div>
 
                 <div class="story-list" th:attr="data-column-id=${column.id}, data-max-stories=${column.maxStories}">
@@ -402,6 +430,10 @@
         let draggedStoryId = null;
         const boardId = document.body.dataset.boardId;
         const columnsContainer = document.querySelector('.columns');
+
+        // --- NOUVEAU : Récupération du toast pour le ciblage unique ---
+        const errorToast = document.getElementById("errorToast");
+        // --- FIN NOUVEAU ---
 
         const updateColumnCounts = () => {
             document.querySelectorAll('.column').forEach(column => {
@@ -428,15 +460,21 @@
             });
         };
 
-        // =================================================================
-        // LOGIQUE DE GLISSER-DÉPOSER POUR LES COLONNES
-        // =================================================================
+        const showToast = (message) => {
+            errorToast.innerText = message;
+            errorToast.className = "toast-notification show";
+            setTimeout(function(){
+                errorToast.className = errorToast.className.replace("show", "");
+            }, 3000);
+        };
+
+
+
         const columns = document.querySelectorAll('.column');
 
         columns.forEach(column => {
             // Dragstart: Début du glisser de colonne
             column.addEventListener('dragstart', event => {
-                // S'assurer que le drag de story n'est pas déclenché à la place
                 if (event.target.closest('.story-card')) {
                     event.dataTransfer.effectAllowed = 'none';
                     return;
@@ -468,11 +506,10 @@
 
         // Drop handler sur le conteneur principal des colonnes
         columnsContainer.addEventListener('dragover', event => {
-            event.preventDefault(); // Autoriser le drop
+            event.preventDefault();
         });
 
         columnsContainer.addEventListener('drop', event => {
-            // Si le drop vise un élément .story-list, c'est une story (gérée plus bas)
             if (event.target.closest('.story-list')) {
                 return;
             }
@@ -494,33 +531,25 @@
 
             let newPosition = targetPosition;
 
-            // Déterminer où insérer (avant ou après) en fonction de la souris
             const rect = targetColumnElement.getBoundingClientRect();
             const mouseX = event.clientX;
 
             if (mouseX < rect.left + rect.width / 2) {
-                // Moitié gauche : Insérer AVANT la cible
                 columnsContainer.insertBefore(draggedColumnElement, targetColumnElement);
-                // La nouvelle position sera celle de la cible
             } else {
-                // Moitié droite : Insérer APRÈS la cible
                 columnsContainer.insertBefore(draggedColumnElement, targetColumnElement.nextSibling);
                 newPosition = targetPosition + 1;
 
-                // Ajustement si on passe après la dernière colonne visuelle
                 const totalColumns = columnsContainer.querySelectorAll('.column').length;
                 newPosition = Math.min(newPosition, totalColumns);
             }
 
-            // Mise à jour visuelle des positions dans le DOM pour le prochain drag
             let currentPos = 1;
             columnsContainer.querySelectorAll('.column').forEach(col => {
                  col.dataset.columnPos = currentPos;
                  currentPos++;
             });
 
-
-            // Appel au contrôleur Spring (moveColumn)
             fetch(`/boards/${boardId}/columns/${draggedColumnId}/move`, {
                 method: 'POST',
                 headers: {
@@ -531,12 +560,9 @@
                 })
             }).then(response => {
                 if (!response.ok) {
-                    const toast = document.getElementById("errorToast");
-                    toast.innerText = "⚠️ Erreur serveur lors du déplacement de la colonne";
-                    toast.className = "toast-notification show";
+                    showToast("⚠️ Server error while moving the column");
                     setTimeout(() => { location.reload(); }, 1500);
                 } else {
-                    // Rechargement pour assurer que les positions dans le back-end sont répercutées
                     location.reload();
                 }
             }).catch(error => console.error('Failed to move column', error));
@@ -544,9 +570,7 @@
             draggedColumnId = null;
         });
 
-        // =================================================================
-        // LOGIQUE DE GLISSER-DÉPOSER POUR LES STORIES (mise à jour)
-        // =================================================================
+
         const cards = document.querySelectorAll('.story-card');
         cards.forEach(card => {
             card.addEventListener('dragstart', event => {
@@ -579,15 +603,10 @@
                 const card = document.querySelector(`[data-story-id="${draggedStoryId}"]`);
                 const oldList = card.parentElement;
 
-                // Vérification WIP Limit
+                // Vérification WIP Limit (CORRECTION APPLIQUÉE ICI)
                 if (list !== oldList && maxStories > 0 && currentStories >= maxStories) {
-                    const toast = document.getElementById("errorToast");
-                    toast.innerText = "⚠️ Impossible : la colonne a atteint sa limite (" + currentStories + "/" + maxStories + ")";
-                    toast.className = "toast-notification show";
-                    setTimeout(function(){
-                        toast.className = toast.className.replace("show", "");
-                    }, 3000);
-                    draggedStoryId = null; // Important pour éviter un appel fetch invalide
+                    showToast("⚠️ Impossible: the column has reached its limit (" + currentStories + "/" + maxStories + ")");
+                    draggedStoryId = null;
                     return;
                 }
 
@@ -607,9 +626,7 @@
                         body: new URLSearchParams({columnId})
                     }).then(response => {
                         if (!response.ok) {
-                            const toast = document.getElementById("errorToast");
-                            toast.innerText = "⚠️ Erreur serveur lors du déplacement de la story";
-                            toast.className = "toast-notification show";
+                            showToast("⚠️ Server error while moving the story");
                             setTimeout(() => { location.reload(); }, 1500);
                         }
                     }).catch(error => console.error('Failed to update story column', error));

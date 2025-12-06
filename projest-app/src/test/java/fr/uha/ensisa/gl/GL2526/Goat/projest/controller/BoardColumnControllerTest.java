@@ -170,4 +170,39 @@ public class BoardColumnControllerTest {
         // Total des appels à persist : 1 (uniquement pour le décalage de col3)
         verify(mockColumnRepo, times(1)).persist(any(BoardColumn.class));
     }
+    @Test
+    @DisplayName("UT_12: La modification doit mettre à jour le nom et maxStories sans changer la position")
+    void editColumn_should_update_name_and_maxStories_and_persist() {
+        final long COLUMN_ID = col1.getId(); // Col1 est à Pos 1
+        final int OLD_POSITION = col1.getPosition();
+        final String NEW_NAME = "Features Ready";
+        final int NEW_MAX_STORIES = 15;
+
+        // Simuler que la colonne existe
+        when(mockColumnRepo.find(COLUMN_ID)).thenReturn(col1);
+
+        sut.editColumn(TEST_BOARD_ID, COLUMN_ID, NEW_NAME, NEW_MAX_STORIES);
+
+        // 1. Vérification de la persistance
+        verify(mockColumnRepo, times(1)).persist(col1);
+
+        // 2. Vérification des changements sur l'objet col1 simulé
+        assertEquals(NEW_NAME, col1.getName(), "Le nom doit être mis à jour.");
+        assertEquals(NEW_MAX_STORIES, col1.getMaxStories(), "MaxStories doit être mis à jour.");
+
+        // 3. Vérification de l'intégrité (la position ne doit pas avoir changé)
+        assertEquals(OLD_POSITION, col1.getPosition(), "La position ne doit pas changer après l'édition.");
+    }
+
+    @Test
+    @DisplayName("UT_13: Modifier une colonne inexistante doit rediriger sans erreur")
+    void editColumn_non_existent_should_redirect_without_persist() {
+        final long NON_EXISTENT_ID = 999L;
+        when(mockColumnRepo.find(NON_EXISTENT_ID)).thenReturn(null);
+
+        RedirectView result = sut.editColumn(TEST_BOARD_ID, NON_EXISTENT_ID, "Test", 5);
+
+        assertEquals("/boards/" + TEST_BOARD_ID, result.getUrl());
+        verify(mockColumnRepo, never()).persist(any(BoardColumn.class));
+    }
 }

@@ -160,4 +160,51 @@ public class BoardColumnController {
 
         return new RedirectView("/boards/" + boardId);
     }
+    @PostMapping("/{columnId}/edit")
+    public RedirectView editColumn(
+            @PathVariable("boardId") long boardId,
+            @PathVariable("columnId") long columnId,
+            @RequestParam("name") String newName,
+            @RequestParam(value = "maxStories", defaultValue = "0") int newMaxStories) {
+
+        BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId);
+
+        // 1. Vérifications de base (existence et appartenance au board)
+        if (columnToEdit == null || columnToEdit.getBoardId() != boardId) {
+            // Rediriger si la colonne n'est pas trouvée ou n'appartient pas au board
+            return new RedirectView("/boards/" + boardId);
+        }
+
+        // 2. Vérification du nouveau nom (le nom ne doit pas être vide)
+        if (newName == null || newName.isBlank()) {
+            // Optionnel : rediriger vers la page d'édition avec un message d'erreur si le nom est obligatoire
+            return new RedirectView("/boards/" + boardId);
+        }
+
+        // 3. Appliquer les modifications
+        columnToEdit.setName(newName.trim());
+        columnToEdit.setMaxStories(newMaxStories);
+
+        // 4. Persister les changements (cette méthode met à jour l'objet existant)
+        repoFactory.getBoardColumnRepo().persist(columnToEdit);
+
+        return new RedirectView("/boards/" + boardId);
+    }
+    @GetMapping("/edit/{columnId}")
+    public ModelAndView showEditForm(
+            @PathVariable("boardId") long boardId,
+            @PathVariable("columnId") long columnId) {
+
+        BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId);
+
+        if (columnToEdit == null || columnToEdit.getBoardId() != boardId) {
+            return new ModelAndView(new RedirectView("/boards/" + boardId));
+        }
+
+        // Réutilise le même template mais peuple les champs avec la colonne existante
+        ModelAndView mav = new ModelAndView("column-edit"); // Créez column-edit.html
+        mav.addObject("boardId", boardId);
+        mav.addObject("column", columnToEdit);
+        return mav;
+    }
 }
