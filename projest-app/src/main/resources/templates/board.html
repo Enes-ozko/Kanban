@@ -577,6 +577,7 @@
                 draggedStoryId = card.dataset.storyId;
                 card.classList.add('dragging');
                 event.dataTransfer.effectAllowed = 'move';
+                event.stopPropagation();
             });
             card.addEventListener('dragend', () => {
                 card.classList.remove('dragging');
