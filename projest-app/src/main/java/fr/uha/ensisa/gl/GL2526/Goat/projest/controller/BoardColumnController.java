@@ -125,4 +125,39 @@ public class BoardColumnController {
 
         return new RedirectView("/boards/" + boardId);
     }
+    // Dans BoardColumnController.java (à ajouter)
+
+    @PostMapping("/{columnId}/delete")
+    public RedirectView deleteColumn(
+            @PathVariable("boardId") long boardId,
+            @PathVariable("columnId") long columnId) {
+
+        BoardColumn columnToDelete = repoFactory.getBoardColumnRepo().find(columnId);
+
+        // 1. Vérifications de base
+        if (columnToDelete == null || columnToDelete.getBoardId() != boardId) {
+            return new RedirectView("/boards/" + boardId);
+        }
+
+        int deletedPosition = columnToDelete.getPosition();
+
+        // 2. Supprimer la colonne du Repo
+        repoFactory.getBoardColumnRepo().remove(columnId);
+
+        // 3. Décalage des positions des colonnes restantes
+        // Toutes les colonnes avec une position > deletedPosition doivent être décrémentées (-1)
+
+        Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
+
+        allColumns.stream()
+                // On filtre seulement les colonnes qui viennent après la position supprimée
+                .filter(col -> col.getPosition() > deletedPosition)
+                .forEach(col -> {
+                    col.setPosition(col.getPosition() - 1);
+                    // On persiste le changement de position
+                    repoFactory.getBoardColumnRepo().persist(col);
+                });
+
+        return new RedirectView("/boards/" + boardId);
+    }
 }

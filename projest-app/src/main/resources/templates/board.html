@@ -300,11 +300,24 @@
             transition: opacity 0.3s, bottom 0.3s;
         }
 
-        .toast-notification.show {
-            visibility: visible;
-            opacity: 1;
-            bottom: 50px;
-        }
+        .btn-delete-column {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-main);
+    background: rgba(239, 68, 68, 0.2); /* Rouge semi-transparent */
+    border: 1px solid rgba(239, 68, 68, 0.5);
+    padding: 2px 7px;
+    border-radius: 999px;
+    margin-left: 8px;
+    line-height: 1;
+    transition: background 0.1s ease, color 0.1s ease;
+}
+
+.btn-delete-column:hover {
+    background: rgba(239, 68, 68, 0.8); /* Rouge plus opaque au survol */
+    color: #fff;
+}
+
     </style>
 </head>
 <body th:data-board-id="${board.id}">
@@ -352,14 +365,22 @@
                  th:with="column=${entry.key}, stories=${entry.value}"
                  th:attr="data-column-id=${column.id}, data-column-pos=${column.position}">
                 <div class="column-header">
-                    <div class="column-title" th:text="${column.name}">Column</div>
-                    <div class="column-count">
-                        <span th:text="${#lists.size(stories)}">0</span>
-
-                        <span th:if="${column.maxStories > 0}" th:text="' / ' + ${column.maxStories}"></span>
-
-                        <span> stories</span>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <div class="column-title" th:text="${column.name}">Column</div>
+                        <div class="column-count">
+                            <span th:text="${#lists.size(stories)}">0</span>
+                            <span th:if="${column.maxStories > 0}" th:text="' / ' + ${column.maxStories}"></span>
+                            <span> stories</span>
+                        </div>
                     </div>
+
+                    <form th:action="@{'/boards/' + ${board.id} + '/columns/' + ${column.id} + '/delete'}" method="post">
+                        <button type="submit"
+                                class="btn-delete-column"
+                                title="Supprimer la colonne"
+                                onclick="return confirm('Êtes-vous sûr de vouloir supprimer cette colonne ?')"> DELETE
+                        </button>
+                    </form>
                 </div>
 
                 <div class="story-list" th:attr="data-column-id=${column.id}, data-max-stories=${column.maxStories}">

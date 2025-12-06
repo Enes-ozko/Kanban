@@ -142,4 +142,32 @@ public class BoardColumnControllerTest {
 
         verify(mockColumnRepo, never()).persist(any(BoardColumn.class));
     }
+    // Dans BoardColumnControllerTest.java (à ajouter)
+
+    @Test
+    @DisplayName("UT_10: Suppression d'une colonne doit la retirer et décrémenter les positions suivantes")
+    void deleteColumn_should_remove_column_and_shift_subsequent_positions() {
+        final long COLUMN_ID_TO_DELETE = col2.getId(); // On supprime 'Doing' (Pos 2)
+
+        // Simuler l'état initial (col1, col2, col3)
+        when(mockColumnRepo.find(COLUMN_ID_TO_DELETE)).thenReturn(col2);
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col3)); // Après suppression, il ne reste que 1 et 3
+
+        sut.deleteColumn(TEST_BOARD_ID, COLUMN_ID_TO_DELETE);
+
+        // 1. Vérification de la suppression de la colonne 2
+        verify(mockColumnRepo, times(1)).remove(COLUMN_ID_TO_DELETE);
+
+        // 2. Vérification du décalage des colonnes suivantes
+
+        // col3 (ancienne pos 3) doit passer à 2
+        verify(mockColumnRepo, times(1)).persist(col3);
+        assertEquals(2, col3.getPosition(), "La colonne 3 doit passer à la position 2.");
+
+        // col1 (ancienne pos 1) ne doit PAS être touchée
+        verify(mockColumnRepo, never()).persist(col1);
+
+        // Total des appels à persist : 1 (uniquement pour le décalage de col3)
+        verify(mockColumnRepo, times(1)).persist(any(BoardColumn.class));
+    }
 }
