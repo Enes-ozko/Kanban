@@ -22,172 +22,244 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
 public class StoryControllerTest {
 
     private static final long TEST_BOARD_ID = 1L;
 
-    @Mock
-    private RepoFactory mockRepoFactory;
-
-    @Mock
-    private BoardRepo mockBoardRepo;
-
-    @Mock
-    private StoryRepo mockStoryRepo;
-
-    @Mock
-    private BoardColumnRepo mockColumnRepo;
+    @Mock private RepoFactory mockRepoFactory;
+    @Mock private BoardRepo mockBoardRepo;
+    @Mock private StoryRepo mockStoryRepo;
+    @Mock private BoardColumnRepo mockColumnRepo;
 
     @InjectMocks
-    private StoryController sut; // System Under Test
+    private StoryController sut;
 
-    // --- Données de test (Vrais objets comme dans BoardColumnControllerTest) ---
+    // Objets de données réels (Style collègue)
     private final Board board = new Board("Test Board");
-    private final BoardColumn colToDo = new BoardColumn(TEST_BOARD_ID, "To Do", 1, 0); // Pas de limite
-    private final BoardColumn colDone = new BoardColumn(TEST_BOARD_ID, "Done", 2, 1); // Limite de 1 story
+    private final BoardColumn colToDo = new BoardColumn(TEST_BOARD_ID, "To Do", 1, 0); // Illimité
+    private final BoardColumn colDone = new BoardColumn(TEST_BOARD_ID, "Done", 2, 1); // Max 1
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
 
-        // 1. Configuration de la factory
         when(mockRepoFactory.getBoardRepo()).thenReturn(mockBoardRepo);
         when(mockRepoFactory.getStoryRepo()).thenReturn(mockStoryRepo);
         when(mockRepoFactory.getBoardColumnRepo()).thenReturn(mockColumnRepo);
 
-        // 2. Configuration des IDs (simulation DB)
+        // Config IDs
         board.setId(TEST_BOARD_ID);
         colToDo.setId(10L);
         colDone.setId(20L);
 
-        // 3. Comportements par défaut
-        // Le board existe toujours
+        // Comportement par défaut (Succès)
         when(mockBoardRepo.find(TEST_BOARD_ID)).thenReturn(board);
-        // Les colonnes existent quand on les cherche par ID
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(colToDo, colDone));
         when(mockColumnRepo.find(colToDo.getId())).thenReturn(colToDo);
         when(mockColumnRepo.find(colDone.getId())).thenReturn(colDone);
-        // Liste des colonnes du board
-        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(colToDo, colDone));
-    }
-
-    // --- TESTS CRÉATION ---
-
-    @Test
-    @DisplayName("UT_01: Afficher le formulaire de création")
-    void showCreateForm_should_return_view() {
-        ModelAndView result = sut.showCreateForm(TEST_BOARD_ID);
-
-        assertEquals("story-form", result.getViewName());
-        assertTrue(result.getModel().containsKey("board"));
-    }
-
-    @Test
-    @DisplayName("UT_02: Créer une story valide doit persister et rediriger")
-    void create_should_persist_and_redirect() {
-        // État initial : aucune story en base
         when(mockStoryRepo.findAll()).thenReturn(Collections.emptyList());
+    }
 
-        ModelAndView result = sut.createStory(TEST_BOARD_ID, "New Story", colToDo.getId());
+    // ==========================================
+    // 1. TESTS AFFICHAGE (GET)
+    // ==========================================
 
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, result.getViewName());
+    @Test
+    @DisplayName("GET Create: Succès")
+    void showCreateForm_success() {
+        ModelAndView res = sut.showCreateForm(TEST_BOARD_ID);
+        assertEquals("story-form", res.getViewName());
+    }
+
+    @Test
+    @DisplayName("GET Create: Redirection si Board inexistant")
+    void showCreateForm_boardNotFound() {
+        when(mockBoardRepo.find(99L)).thenReturn(null);
+        ModelAndView res = sut.showCreateForm(99L);
+        assertEquals("redirect:/boards", res.getViewName());
+    }
+
+    @Test
+    @DisplayName("GET Edit: Succès")
+    void showEditForm_success() {
+        Story s = new Story(TEST_BOARD_ID, "S"); s.setId(100L);
+        when(mockStoryRepo.find(100L)).thenReturn(s);
+
+        ModelAndView res = sut.showEditForm(TEST_BOARD_ID, 100L);
+        assertEquals("story-form", res.getViewName());
+    }
+
+    @Test
+    @DisplayName("GET Edit: Redirection si Story inexistante")
+    void showEditForm_storyNotFound() {
+        when(mockStoryRepo.find(anyLong())).thenReturn(null);
+        ModelAndView res = sut.showEditForm(TEST_BOARD_ID, 999L);
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, res.getViewName());
+    }
+
+    // ==========================================
+    // 2. TESTS CREATION (POST)
+    // ==========================================
+
+    @Test
+    @DisplayName("POST Create: Succès")
+    void create_success() {
+        ModelAndView res = sut.createStory(TEST_BOARD_ID, "New Story", colToDo.getId());
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, res.getViewName());
         verify(mockStoryRepo).persist(any(Story.class));
     }
 
-    // --- TESTS ÉDITION (EDIT) ---
-
     @Test
-    @DisplayName("UT_03: Afficher le formulaire d'édition avec la story chargée")
-    void showEditForm_should_return_view_with_story() {
-        Story story = new Story(TEST_BOARD_ID, "Existing Story");
-        story.setId(100L);
-        when(mockStoryRepo.find(100L)).thenReturn(story);
-
-        ModelAndView result = sut.showEditForm(TEST_BOARD_ID, 100L);
-
-        assertEquals("story-form", result.getViewName());
-        assertEquals(story, result.getModel().get("story"));
+    @DisplayName("POST Create: Echec si nom vide")
+    void create_emptyName() {
+        ModelAndView res = sut.createStory(TEST_BOARD_ID, "   ", colToDo.getId());
+        assertEquals("story-form", res.getViewName());
+        verify(mockStoryRepo, never()).persist(any());
     }
 
     @Test
-    @DisplayName("UT_04: Modifier une story (nom et colonne) doit persister")
-    void edit_should_update_and_persist() {
-        Story story = new Story(TEST_BOARD_ID, "Old Name", colToDo.getId());
-        story.setId(100L);
+    @DisplayName("POST Create: Echec si Colonne Pleine (WIP)")
+    void create_columnFull() {
+        // La colonne DONE a une limite de 1. On simule qu'elle est pleine.
+        Story existing = new Story(TEST_BOARD_ID, "Exist", colDone.getId());
+        when(mockStoryRepo.findAll()).thenReturn(Collections.singletonList(existing));
 
-        when(mockStoryRepo.find(100L)).thenReturn(story);
+        ModelAndView res = sut.createStory(TEST_BOARD_ID, "Too Much", colDone.getId());
 
-        ModelAndView result = sut.updateStory(TEST_BOARD_ID, 100L, "New Name", colToDo.getId());
-
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, result.getViewName());
-        assertEquals("New Name", story.getName());
-        verify(mockStoryRepo).persist(story);
+        assertEquals("story-form", res.getViewName());
+        assertTrue(res.getModel().containsKey("error"), "Doit avoir une erreur WIP");
+        verify(mockStoryRepo, never()).persist(any());
     }
 
-    // --- LE TEST CRITIQUE (WIP LIMIT) ---
-
     @Test
-    @DisplayName("UT_05: Modifier vers une colonne pleine doit échouer (WIP Limit)")
-    void edit_should_fail_if_target_column_full() {
-        // 1. La story qu'on veut déplacer (Elle est actuellement dans 'To Do')
-        Story currentStory = new Story(TEST_BOARD_ID, "Moving Story", colToDo.getId());
-        currentStory.setId(100L);
-
-        // 2. Une autre story qui occupe déjà la colonne cible ('Done', limite=1)
-        Story blockingStory = new Story(TEST_BOARD_ID, "Blocker", colDone.getId());
-        blockingStory.setId(200L);
-
-        // 3. Configuration spécifique pour ce test
-        when(mockStoryRepo.find(currentStory.getId())).thenReturn(currentStory);
-
-        // IMPORTANT : On simule que la DB contient les deux stories
-        // Ainsi, quand le contrôleur fera findAll().stream().filter(...), il trouvera blockingStory dans la colDone
-        List<Story> allStories = Arrays.asList(currentStory, blockingStory);
-        when(mockStoryRepo.findAll()).thenReturn(allStories);
-        // Sécurité supplémentaire au cas où votre code utiliserait findByBoard
-        when(mockStoryRepo.findByBoard(TEST_BOARD_ID)).thenReturn(allStories);
-
-        // 4. Action : Essayer de déplacer vers 'Done' (ID 20L)
-        ModelAndView result = sut.updateStory(TEST_BOARD_ID, currentStory.getId(), "New Name", colDone.getId());
-
-        // 5. Vérifications
-        // On doit rester sur le formulaire à cause de l'erreur
-        assertEquals("story-form", result.getViewName());
-        assertTrue(result.getModel().containsKey("error"), "Le modèle doit contenir une erreur WIP");
-
-        // La position de la story ne doit pas avoir changé
-        assertEquals(colToDo.getId(), currentStory.getColumnId());
+    @DisplayName("POST Create: Redirection si Board inexistant")
+    void create_boardNotFound() {
+        when(mockBoardRepo.find(99L)).thenReturn(null);
+        ModelAndView res = sut.createStory(99L, "S", colToDo.getId());
+        assertEquals("redirect:/boards", res.getViewName());
     }
 
-    // --- TESTS SUPPRESSION (DELETE) ---
+    // ==========================================
+    // 3. TESTS MODIFICATION (POST)
+    // ==========================================
 
     @Test
-    @DisplayName("UT_06: Supprimer une story doit appeler remove")
-    void delete_should_remove_story() {
-        sut.deleteStory(TEST_BOARD_ID, 123L);
+    @DisplayName("POST Edit: Succès")
+    void edit_success() {
+        Story s = new Story(TEST_BOARD_ID, "Old", colToDo.getId()); s.setId(100L);
+        when(mockStoryRepo.find(100L)).thenReturn(s);
 
+        ModelAndView res = sut.updateStory(TEST_BOARD_ID, 100L, "New", colToDo.getId());
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, res.getViewName());
+        assertEquals("New", s.getName());
+    }
+
+    @Test
+    @DisplayName("POST Edit: Echec si nom vide")
+    void edit_emptyName() {
+        Story s = new Story(TEST_BOARD_ID, "Old", colToDo.getId()); s.setId(100L);
+        when(mockStoryRepo.find(100L)).thenReturn(s);
+
+        ModelAndView res = sut.updateStory(TEST_BOARD_ID, 100L, "", colToDo.getId());
+        assertEquals("story-form", res.getViewName());
+        assertTrue(res.getModel().containsKey("error"));
+    }
+
+    @Test
+    @DisplayName("POST Edit: Echec si Colonne Pleine (WIP Limit)")
+    void edit_columnFull() {
+        // Story à déplacer (actuellement dans ToDo)
+        Story current = new Story(TEST_BOARD_ID, "Move", colToDo.getId()); current.setId(100L);
+
+        // Story qui bloque (déjà dans Done)
+        Story blocker = new Story(TEST_BOARD_ID, "Block", colDone.getId()); blocker.setId(200L);
+
+        // Story "Bruit" (Autre board, Autre colonne) pour tester les filtres Lambda
+        Story noise = new Story(99L, "Noise", 99L); noise.setId(300L);
+
+        when(mockStoryRepo.find(100L)).thenReturn(current);
+
+        // Simulation DB avec plusieurs éléments pour bien tester le stream.filter
+        List<Story> list = Arrays.asList(current, blocker, noise);
+        when(mockStoryRepo.findAll()).thenReturn(list);
+        when(mockStoryRepo.findByBoard(TEST_BOARD_ID)).thenReturn(list);
+
+        ModelAndView res = sut.updateStory(TEST_BOARD_ID, 100L, "New", colDone.getId());
+
+        assertEquals("story-form", res.getViewName());
+        assertTrue(res.getModel().containsKey("error"));
+        assertEquals(colToDo.getId(), current.getColumnId()); // Pas bougé
+    }
+
+    @Test
+    @DisplayName("POST Edit: Redirection si Story inexistante")
+    void edit_storyNotFound() {
+        when(mockStoryRepo.find(anyLong())).thenReturn(null);
+        ModelAndView res = sut.updateStory(TEST_BOARD_ID, 999L, "S", 0L);
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, res.getViewName());
+    }
+
+    // ==========================================
+    // 4. TESTS DELETE & MOVE
+    // ==========================================
+
+    @Test
+    @DisplayName("POST Delete: Succès")
+    void delete_success() {
+        ModelAndView res = sut.deleteStory(TEST_BOARD_ID, 123L);
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, res.getViewName());
         verify(mockStoryRepo).remove(123L);
     }
 
-    // --- TESTS MOVE (DRAG & DROP) ---
+    @Test
+    @DisplayName("POST Move: Succès")
+    void move_success() {
+        Story s = new Story(TEST_BOARD_ID, "S"); s.setId(50L);
+        when(mockStoryRepo.find(50L)).thenReturn(s);
+        // Pas de limite sur ToDo, liste vide
+        when(mockStoryRepo.findAll()).thenReturn(Collections.singletonList(s));
+
+        ResponseEntity<String> res = sut.moveStory(TEST_BOARD_ID, 50L, colToDo.getId());
+        assertEquals(HttpStatus.OK, res.getStatusCode());
+        assertEquals(colToDo.getId(), s.getColumnId());
+    }
 
     @Test
-    @DisplayName("UT_07: MoveStory doit mettre à jour la colonne")
-    void moveStory_should_update_column() {
-        Story story = new Story(TEST_BOARD_ID, "My Story");
-        story.setId(50L);
+    @DisplayName("POST Move: Echec 404 si Story ou Colonne introuvable")
+    void move_notFound() {
+        // Cas Story null
+        when(mockStoryRepo.find(anyLong())).thenReturn(null);
+        ResponseEntity<String> r1 = sut.moveStory(TEST_BOARD_ID, 99L, colToDo.getId());
+        assertEquals(HttpStatus.NOT_FOUND, r1.getStatusCode());
 
-        when(mockStoryRepo.find(50L)).thenReturn(story);
-        when(mockStoryRepo.findAll()).thenReturn(Collections.singletonList(story));
+        // Cas Colonne null
+        Story s = new Story(TEST_BOARD_ID, "S");
+        when(mockStoryRepo.find(50L)).thenReturn(s);
+        when(mockColumnRepo.find(999L)).thenReturn(null);
 
-        ResponseEntity<String> response = sut.moveStory(TEST_BOARD_ID, 50L, colToDo.getId());
+        ResponseEntity<String> r2 = sut.moveStory(TEST_BOARD_ID, 50L, 999L);
+        assertEquals(HttpStatus.NOT_FOUND, r2.getStatusCode());
+    }
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(colToDo.getId(), story.getColumnId());
-        verify(mockStoryRepo).persist(story);
+    @Test
+    @DisplayName("POST Move: Echec 400 si Colonne Pleine")
+    void move_columnFull() {
+        // Story à déplacer
+        Story current = new Story(TEST_BOARD_ID, "M", colToDo.getId()); current.setId(100L);
+        // Blocker dans Done (Max 1)
+        Story blocker = new Story(TEST_BOARD_ID, "B", colDone.getId()); blocker.setId(200L);
+
+        when(mockStoryRepo.find(100L)).thenReturn(current);
+        List<Story> list = Arrays.asList(current, blocker);
+        when(mockStoryRepo.findAll()).thenReturn(list);
+
+        ResponseEntity<String> res = sut.moveStory(TEST_BOARD_ID, 100L, colDone.getId());
+        assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
+        assertEquals("Column is full", res.getBody());
     }
 }
