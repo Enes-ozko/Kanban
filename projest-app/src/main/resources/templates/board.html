@@ -234,7 +234,7 @@
                     <div style="display: flex; align-items: center; gap: 4px;">
                         <a th:href="@{'/boards/' + ${board.id} + '/columns/edit/' + ${column.id}}" class="btn-ghost" style="padding: 2px 7px; font-size: 13px;">Edit</a>
                         <form th:action="@{'/boards/' + ${board.id} + '/columns/' + ${column.id} + '/delete'}" method="post">
-                            <button type="submit" class="btn-delete-column" onclick="if(!confirm('Delete column?')) return false;">DEL</button>
+                            <button type="submit" class="btn-delete-column" onclick="if(!confirm('Delete column?')) return false;">DELETE</button>
                         </form>
                     </div>
                 </div>
