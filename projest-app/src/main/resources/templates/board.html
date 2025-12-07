@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <title th:text="${board.name} + ' · Board'">Board</title>
     <style>
+        /* --- Styles existants conservés --- */
         :root {
             --bg: #050816;
             --bg-elevated: #020617;
@@ -18,22 +19,14 @@
             --radius-lg: 18px;
             --radius-md: 11px;
             --shadow-soft: 0 22px 55px rgba(15, 23, 42, 0.9);
-
-            /* Variable pour la couleur danger/rouge */
             --danger-color: #ef4444;
         }
 
-        *,
-        *::before,
-        *::after {
-            box-sizing: border-box;
-        }
+        *, *::before, *::after { box-sizing: border-box; }
 
         body {
-            margin: 0;
-            min-height: 100vh;
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
-            "Segoe UI", sans-serif;
+            margin: 0; min-height: 100vh;
+            font-family: system-ui, -apple-system, sans-serif;
             color: var(--text-main);
             background:
                     radial-gradient(circle at top left, rgba(59, 130, 246, 0.4), transparent 58%),
@@ -42,298 +35,151 @@
                     var(--bg);
         }
 
-        .page-shell {
-            padding: 26px 16px 40px;
-            max-width: 1180px;
-            margin: 0 auto;
-        }
+        .page-shell { padding: 26px 16px 40px; max-width: 1180px; margin: 0 auto; }
+        @media (min-width: 900px) { .page-shell { padding: 30px 20px 48px; } }
 
-        @media (min-width: 900px) {
-            .page-shell {
-                padding: 30px 20px 48px;
-            }
-        }
-
-        .header-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 16px;
-            margin-bottom: 18px;
-        }
-
+        .header-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 18px; }
         .back-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 13px;
-            color: var(--text-soft);
-            text-decoration: none;
-            padding: 6px 11px;
-            border-radius: 999px;
-            border: 1px solid rgba(148, 163, 184, 0.35);
-            background: rgba(15, 23, 42, 0.7);
-            backdrop-filter: blur(18px);
-            transition: background 0.12s ease, transform 0.06s ease,
-            border-color 0.12s ease;
+            display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-soft);
+            text-decoration: none; padding: 6px 11px; border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(18px); transition: all 0.12s ease;
         }
+        .back-link:hover { background: rgba(15, 23, 42, 0.95); transform: translateY(-1px); }
 
-        .back-link:hover {
-            background: rgba(15, 23, 42, 0.95);
-            border-color: rgba(148, 163, 184, 0.7);
-            transform: translateY(-1px);
-        }
-
-        .back-link span.icon {
-            font-size: 14px;
-        }
-
-        .board-heading {
-            margin-top: 6px;
-        }
-
-        .board-title {
-            margin: 0;
-            font-size: 24px;
-            letter-spacing: 0.02em;
-        }
-
-        .board-subtitle {
-            margin: 6px 0 0;
-            font-size: 13px;
-            color: var(--text-soft);
-        }
-
+        .board-heading { margin-top: 6px; }
+        .board-title { margin: 0; font-size: 24px; letter-spacing: 0.02em; }
+        .board-subtitle { margin: 6px 0 0; font-size: 13px; color: var(--text-soft); }
         .board-meta-chip {
-            padding: 6px 12px;
-            border-radius: 999px;
-            border: 1px solid rgba(148, 163, 184, 0.5);
-            background: rgba(15, 23, 42, 0.85);
-            font-size: 11px;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            color: var(--text-muted);
+            padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(148, 163, 184, 0.5);
+            background: rgba(15, 23, 42, 0.85); font-size: 11px; display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted);
         }
+        .board-meta-chip-dot { width: 7px; height: 7px; border-radius: 999px; background: radial-gradient(circle at 30% 30%, #22c55e, #15803d); }
 
-        .board-meta-chip-dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 999px;
-            background: radial-gradient(circle at 30% 30%, #22c55e, #15803d);
+        .actions-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+        .btn-ghost, .btn-primary {
+            border-radius: 999px; border: 1px solid rgba(148, 163, 184, 0.55);
+            padding: 7px 14px; font-size: 13px; font-weight: 500; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 7px; text-decoration: none;
+            transition: all 0.12s ease;
         }
-
-        .actions-row {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .btn-ghost,
-        .btn-primary {
-            border-radius: 999px;
-            border: 1px solid rgba(148, 163, 184, 0.55);
-            padding: 7px 14px;
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            text-decoration: none;
-            transition: transform 0.08s ease, box-shadow 0.08s ease,
-            border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
-        }
-
-        .btn-primary {
-            background: linear-gradient(135deg, var(--accent-strong), #22c55e);
-            color: #e5e7eb;
-            box-shadow: 0 18px 35px rgba(30, 64, 175, 0.85);
-        }
-
-        .btn-ghost {
-            background: rgba(15, 23, 42, 0.7);
-            color: var(--text-main);
-        }
-
-        .btn-primary:hover,
-        .btn-ghost:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 20px 42px rgba(15, 23, 42, 0.95);
-            border-color: rgba(129, 140, 248, 0.9);
-        }
-
-        .btn-primary span.icon,
-        .btn-ghost span.icon {
-            font-size: 15px;
-        }
+        .btn-primary { background: linear-gradient(135deg, var(--accent-strong), #22c55e); color: #e5e7eb; box-shadow: 0 18px 35px rgba(30, 64, 175, 0.85); }
+        .btn-ghost { background: rgba(15, 23, 42, 0.7); color: var(--text-main); }
+        .btn-primary:hover, .btn-ghost:hover { transform: translateY(-1px); box-shadow: 0 20px 42px rgba(15, 23, 42, 0.95); }
 
         .board-shell {
-            margin-top: 10px;
-            padding: 16px 14px 18px;
-            border-radius: var(--radius-lg);
+            margin-top: 10px; padding: 16px 14px 18px; border-radius: var(--radius-lg);
             border: 1px solid rgba(148, 163, 184, 0.4);
-            background:
-                    radial-gradient(circle at top left,
-                    rgba(148, 163, 184, 0.20),
-                    rgba(15, 23, 42, 0.98));
-            box-shadow: var(--shadow-soft);
-            backdrop-filter: blur(22px);
+            background: radial-gradient(circle at top left, rgba(148, 163, 184, 0.20), rgba(15, 23, 42, 0.98));
+            box-shadow: var(--shadow-soft); backdrop-filter: blur(22px);
         }
+        .board-description-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-soft); margin-bottom: 14px; }
 
-        .board-description-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            font-size: 13px;
-            color: var(--text-soft);
-            margin-bottom: 14px;
-            gap: 10px;
-        }
-
-        .columns {
-            display: flex;
-            align-items: flex-start;
-            gap: 12px;
-            overflow-x: auto;
-            padding-bottom: 4px;
-        }
-
+        .columns { display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; padding-bottom: 4px; }
         .column {
-            min-width: 260px;
-            max-width: 280px;
-            flex: 0 0 auto;
-            border-radius: 16px;
-            background: radial-gradient(circle at top left,
-            rgba(15, 23, 42, 0.93),
-            rgba(15, 23, 42, 0.98));
-            border: 1px solid rgba(148, 163, 184, 0.45);
-            padding: 9px 9px 12px;
-            cursor: grab; /* Ajout pour indiquer que la colonne est déplaçable */
+            min-width: 260px; max-width: 280px; flex: 0 0 auto; border-radius: 16px;
+            background: radial-gradient(circle at top left, rgba(15, 23, 42, 0.93), rgba(15, 23, 42, 0.98));
+            border: 1px solid rgba(148, 163, 184, 0.45); padding: 9px 9px 12px;
         }
+        .column.dragging { opacity: 0.45; border-style: dashed; }
+        .column.drag-over-column { border: 2px dashed rgba(129, 140, 248, 0.95); background: rgba(15, 23, 42, 0.7); }
 
-        /* Styles pour le drag & drop des colonnes */
-        .column.dragging {
-            opacity: 0.45;
-            border-style: dashed;
-        }
+        .column-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .column-title-container { display: flex; align-items: center; gap: 8px; }
+        .column-title { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
+        .column-count { font-size: 11px; color: var(--text-soft); }
 
-        .column.drag-over-column {
-            border: 2px dashed rgba(129, 140, 248, 0.95);
-            background: rgba(15, 23, 42, 0.7);
-        }
-        /* Fin du nouveau CSS */
-
-        .column-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 8px;
-        }
-
-        .column-title-container {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .column-title {
-            font-size: 13px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-            color: var(--text-muted);
-        }
-
-        .column-count {
-            font-size: 11px;
-            color: var(--text-soft);
-        }
-
+        /* BOUTONS COLONNE */
         .btn-delete-column {
-            font-size: 13px; /* Réduit un peu la taille pour l'alignement */
-            font-weight: 600;
-            color: var(--text-main);
-            background: rgba(239, 68, 68, 0.2); /* Rouge semi-transparent */
-            border: 1px solid rgba(239, 68, 68, 0.5);
-            padding: 2px 7px;
-            border-radius: 999px;
-            margin-left: 8px;
-            line-height: 1.2;
-            cursor: pointer;
-            transition: background 0.1s ease, border-color 0.1s ease;
+            font-size: 13px; font-weight: 600; color: var(--text-main);
+            background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.5);
+            padding: 2px 7px; border-radius: 999px; margin-left: 8px; cursor: pointer;
+            transition: all 0.1s ease;
         }
+        .btn-delete-column:hover { background: rgba(239, 68, 68, 0.8); border-color: var(--danger-color); color: #fff; }
 
-        .btn-delete-column:hover {
-            background: rgba(239, 68, 68, 0.8); /* Rouge plus opaque au survol */
-            border-color: var(--danger-color);
-            color: #fff;
-        }
+        .story-list { display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
 
-        .story-list {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            min-height: 120px;
-        }
-
+        /* --- NOUVEAU : CSS STORY CARD & ACTIONS --- */
         .story-card {
-            background:
-                    radial-gradient(circle at top left,
-                    rgba(148, 163, 184, 0.2),
-                    rgba(15, 23, 42, 1));
+            background: radial-gradient(circle at top left, rgba(148, 163, 184, 0.2), rgba(15, 23, 42, 1));
             border-radius: 12px;
             border: 1px solid rgba(148, 163, 184, 0.55);
-            padding: 8px 9px;
+            padding: 8px 10px; /* Un peu plus de padding */
             cursor: grab;
             box-shadow: 0 10px 26px rgba(15, 23, 42, 0.95);
             font-size: 13px;
+
+            /* Flexbox pour aligner le nom à gauche et les boutons à droite */
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
         }
 
-        .story-card.dragging {
-            opacity: 0.45;
-            border-style: dashed;
+        .story-card:hover {
+            border-color: rgba(99, 102, 241, 0.6); /* Petit effet de survol sur la carte */
         }
 
-        .story-list.drag-over {
-            border-radius: 12px;
-            border: 2px dashed rgba(129, 140, 248, 0.95);
-            background: rgba(15, 23, 42, 0.7);
+        .story-name {
+            flex-grow: 1;
+            word-break: break-word; /* Évite que le texte casse tout */
         }
 
-        .placeholder {
+        .story-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            opacity: 0.6; /* Un peu discret par défaut */
+            transition: opacity 0.2s;
+        }
+        .story-card:hover .story-actions {
+            opacity: 1; /* Pleine visibilité au survol de la carte */
+        }
+
+        .story-btn-edit {
+            text-decoration: none;
             color: var(--text-soft);
-            font-style: italic;
             font-size: 12px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid transparent;
+            transition: all 0.1s;
         }
+        .story-btn-edit:hover {
+            color: var(--text-main);
+            background: rgba(255,255,255,0.15);
+            border-color: rgba(255,255,255,0.1);
+        }
+
+        .story-btn-delete {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            color: #ef4444; /* Rouge */
+            padding: 0 4px;
+            opacity: 0.7;
+            transition: opacity 0.1s;
+        }
+        .story-btn-delete:hover {
+            opacity: 1;
+            transform: scale(1.1);
+        }
+
+        .story-card.dragging { opacity: 0.45; border-style: dashed; }
+        .story-list.drag-over { border-radius: 12px; border: 2px dashed rgba(129, 140, 248, 0.95); background: rgba(15, 23, 42, 0.7); }
+        .placeholder { color: var(--text-soft); font-style: italic; font-size: 12px; }
 
         .toast-notification {
-            visibility: hidden;
-            min-width: 300px;
-            background: rgba(127, 29, 29, 0.9);
-            color: #fecaca;
-            text-align: center;
-            border-radius: 50px;
-            padding: 16px;
-            position: fixed;
-            z-index: 1000;
-            left: 50%;
-            bottom: 30px;
-            transform: translateX(-50%);
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-            border: 1px solid rgba(248, 113, 113, 0.3);
-            backdrop-filter: blur(10px);
-            font-size: 14px;
-            font-weight: 500;
-            opacity: 0;
-            transition: opacity 0.3s, bottom 0.3s;
+            visibility: hidden; min-width: 300px; background: rgba(127, 29, 29, 0.9);
+            color: #fecaca; text-align: center; border-radius: 50px; padding: 16px;
+            position: fixed; z-index: 1000; left: 50%; bottom: 30px; transform: translateX(-50%);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); border: 1px solid rgba(248, 113, 113, 0.3);
+            backdrop-filter: blur(10px); font-size: 14px; font-weight: 500; opacity: 0; transition: opacity 0.3s, bottom 0.3s;
         }
-
-        .toast-notification.show {
-            visibility: visible;
-            opacity: 1;
-            bottom: 50px;
-        }
+        .toast-notification.show { visibility: visible; opacity: 1; bottom: 50px; }
     </style>
 </head>
 <body th:data-board-id="${board.id}">
@@ -346,10 +192,7 @@
 
         <div class="board-heading">
             <h1 class="board-title" th:text="${board.name}">Board name</h1>
-            <p class="board-subtitle"
-               th:text="${board.description} ?: 'No description yet.'">
-                Board description
-            </p>
+            <p class="board-subtitle" th:text="${board.description} ?: 'No description yet.'">Description</p>
         </div>
 
         <div class="board-meta-chip">
@@ -358,7 +201,7 @@
         </div>
     </div>
 
-    <div class="actions-row" style="margin-bottom: 10px;">
+    <div class="actions-row">
         <a class="btn-primary" th:href="@{'/boards/' + ${board.id} + '/stories/new'}">
             <span class="icon">＋</span>
             <span>New story</span>
@@ -371,42 +214,27 @@
 
     <section class="board-shell">
         <div class="board-description-row">
-            <span>Drag stories between columns to update their status. Drag columns to reorder them.</span>
+            <span>Drag stories between columns to update their status.</span>
         </div>
 
         <div class="columns">
-            <div class="column"
-                 draggable="true"
+            <div class="column" draggable="true"
                  th:each="entry : ${columnEntries}"
                  th:with="column=${entry.key}, stories=${entry.value}"
                  th:attr="data-column-id=${column.id}, data-column-pos=${column.position}">
-                <div class="column-header">
 
+                <div class="column-header">
                     <div class="column-title-container">
                         <div class="column-title" th:text="${column.name}">Column</div>
-
                         <div class="column-count">
                             <span th:text="${#lists.size(stories)}">0</span>
                             <span th:if="${column.maxStories > 0}" th:text="' / ' + ${column.maxStories}"></span>
-                            <span> stories</span>
                         </div>
                     </div>
-
                     <div style="display: flex; align-items: center; gap: 4px;">
-
-                        <a th:href="@{'/boards/' + ${board.id} + '/columns/edit/' + ${column.id}}"
-                           class="btn-ghost"
-                           style="padding: 2px 7px; font-size: 13px; text-decoration: none;">
-                            Edit
-                        </a>
-
+                        <a th:href="@{'/boards/' + ${board.id} + '/columns/edit/' + ${column.id}}" class="btn-ghost" style="padding: 2px 7px; font-size: 13px;">Edit</a>
                         <form th:action="@{'/boards/' + ${board.id} + '/columns/' + ${column.id} + '/delete'}" method="post">
-                            <button type="submit"
-                                    class="btn-delete-column"
-                                    title="Supprimer la colonne"
-                                    onclick="if(!confirm('Are you sure you want to delete the column ?')) return false;">
-                                DELETE
-                            </button>
+                            <button type="submit" class="btn-delete-column" onclick="if(!confirm('Delete column?')) return false;">DELETE</button>
                         </form>
                     </div>
                 </div>
@@ -415,8 +243,20 @@
                     <div class="story-card"
                          draggable="true"
                          th:each="story : ${stories}"
-                         th:text="${story.name}"
                          th:attr="data-story-id=${story.id}">
+
+                        <span class="story-name" th:text="${story.name}">Story Name</span>
+
+                        <div class="story-actions">
+                            <a th:href="@{'/boards/' + ${board.id} + '/stories/' + ${story.id} + '/edit'}"
+                               class="story-btn-edit" title="Edit story">✎</a>
+
+                            <form th:action="@{'/boards/' + ${board.id} + '/stories/' + ${story.id} + '/delete'}"
+                                  method="post" style="display:inline;">
+                                <button type="submit" class="story-btn-delete" title="Delete story"
+                                        onclick="if(!confirm('Delete this story?')) return false;">&times;</button>
+                            </form>
+                        </div>
                     </div>
                     <p class="placeholder" th:if="${#lists.isEmpty(stories)}">No stories yet.</p>
                 </div>
@@ -424,56 +264,39 @@
         </div>
     </section>
 </div>
+
 <script>
     document.addEventListener('DOMContentLoaded', () => {
         let draggedColumnId = null;
         let draggedStoryId = null;
         const boardId = document.body.dataset.boardId;
         const columnsContainer = document.querySelector('.columns');
-
-        // --- NOUVEAU : Récupération du toast pour le ciblage unique ---
         const errorToast = document.getElementById("errorToast");
-        // --- FIN NOUVEAU ---
 
         const updateColumnCounts = () => {
             document.querySelectorAll('.column').forEach(column => {
                 const list = column.querySelector('.story-list');
                 const count = list.querySelectorAll('.story-card').length;
                 const countSpan = column.querySelector('.column-count span:first-child');
-                if (countSpan) {
-                    countSpan.innerText = count;
-                }
+                if (countSpan) countSpan.innerText = count;
             });
         };
 
         const syncPlaceholders = () => {
             document.querySelectorAll('.story-list').forEach(list => {
                 const placeholder = list.querySelector('.placeholder');
-                if (!placeholder) {
-                    return;
-                }
-                if (list.querySelector('.story-card')) {
-                    placeholder.style.display = 'none';
-                } else {
-                    placeholder.style.display = 'block';
-                }
+                if (placeholder) placeholder.style.display = list.querySelector('.story-card') ? 'none' : 'block';
             });
         };
 
         const showToast = (message) => {
             errorToast.innerText = message;
             errorToast.className = "toast-notification show";
-            setTimeout(function(){
-                errorToast.className = errorToast.className.replace("show", "");
-            }, 3000);
+            setTimeout(() => { errorToast.className = errorToast.className.replace("show", ""); }, 3000);
         };
 
-
-
-        const columns = document.querySelectorAll('.column');
-
-        columns.forEach(column => {
-            // Dragstart: Début du glisser de colonne
+        // Gestion Drag & Drop Colonnes
+        document.querySelectorAll('.column').forEach(column => {
             column.addEventListener('dragstart', event => {
                 if (event.target.closest('.story-card')) {
                     event.dataTransfer.effectAllowed = 'none';
@@ -484,162 +307,89 @@
                 event.dataTransfer.effectAllowed = 'move';
                 event.dataTransfer.setData('text/plain', draggedColumnId);
             });
-
-            // Dragend: Fin du glisser de colonne
             column.addEventListener('dragend', () => {
                 column.classList.remove('dragging');
-                columns.forEach(c => c.classList.remove('drag-over-column'));
+                document.querySelectorAll('.column').forEach(c => c.classList.remove('drag-over-column'));
             });
-
-            // Dragenter & Dragleave pour l'effet visuel
             column.addEventListener('dragenter', event => {
-                event.preventDefault();
-                if (column.dataset.columnId !== draggedColumnId) {
-                    column.classList.add('drag-over-column');
-                }
+                if (column.dataset.columnId !== draggedColumnId) column.classList.add('drag-over-column');
             });
-
-            column.addEventListener('dragleave', () => {
-                column.classList.remove('drag-over-column');
-            });
+            column.addEventListener('dragleave', () => column.classList.remove('drag-over-column'));
         });
 
-        // Drop handler sur le conteneur principal des colonnes
-        columnsContainer.addEventListener('dragover', event => {
-            event.preventDefault();
-        });
-
+        columnsContainer.addEventListener('dragover', e => e.preventDefault());
         columnsContainer.addEventListener('drop', event => {
-            if (event.target.closest('.story-list')) {
-                return;
-            }
-
+            if (event.target.closest('.story-list')) return;
             event.preventDefault();
+            const targetCol = event.target.closest('.column');
+            if (!draggedColumnId || !targetCol) return;
+            const draggedCol = document.querySelector(`[data-column-id="${draggedColumnId}"]`);
+            if (draggedCol === targetCol) { draggedColumnId = null; return; }
 
-            const targetColumnElement = event.target.closest('.column');
-            if (!draggedColumnId || !targetColumnElement) {
-                return;
-            }
+            const rect = targetCol.getBoundingClientRect();
+            if (event.clientX < rect.left + rect.width / 2) columnsContainer.insertBefore(draggedCol, targetCol);
+            else columnsContainer.insertBefore(draggedCol, targetCol.nextSibling);
 
-            const draggedColumnElement = document.querySelector(`[data-column-id="${draggedColumnId}"]`);
-            if (draggedColumnElement === targetColumnElement) {
-                draggedColumnId = null;
-                return;
-            }
-
-            const targetPosition = parseInt(targetColumnElement.dataset.columnPos);
-
-            let newPosition = targetPosition;
-
-            const rect = targetColumnElement.getBoundingClientRect();
-            const mouseX = event.clientX;
-
-            if (mouseX < rect.left + rect.width / 2) {
-                columnsContainer.insertBefore(draggedColumnElement, targetColumnElement);
-            } else {
-                columnsContainer.insertBefore(draggedColumnElement, targetColumnElement.nextSibling);
-                newPosition = targetPosition + 1;
-
-                const totalColumns = columnsContainer.querySelectorAll('.column').length;
-                newPosition = Math.min(newPosition, totalColumns);
-            }
-
-            let currentPos = 1;
-            columnsContainer.querySelectorAll('.column').forEach(col => {
-                 col.dataset.columnPos = currentPos;
-                 currentPos++;
-            });
+            let pos = 1;
+            columnsContainer.querySelectorAll('.column').forEach(c => c.dataset.columnPos = pos++);
 
             fetch(`/boards/${boardId}/columns/${draggedColumnId}/move`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded'
-                },
-                body: new URLSearchParams({
-                    newPosition: newPosition
-                })
-            }).then(response => {
-                if (!response.ok) {
-                    showToast("⚠️ Server error while moving the column");
-                    setTimeout(() => { location.reload(); }, 1500);
-                } else {
-                    location.reload();
-                }
-            }).catch(error => console.error('Failed to move column', error));
-
+                method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: new URLSearchParams({newPosition: parseInt(draggedCol.dataset.columnPos)})
+            });
             draggedColumnId = null;
         });
 
-
-        const cards = document.querySelectorAll('.story-card');
-        cards.forEach(card => {
+        // Gestion Drag & Drop Stories
+        // Note: l'event listener sur .story-card fonctionne même pour les éléments ajoutés dynamiquement si on recharge la page
+        // Si vous utilisez AJAX pour ajouter des éléments sans recharger, il faudrait utiliser la délégation.
+        // Ici, comme c'est du Server-Side Rendering pur (rechargement), le querySelectorAll suffit au chargement.
+        document.querySelectorAll('.story-card').forEach(card => {
             card.addEventListener('dragstart', event => {
+                // IMPORTANT : Si on clique sur un bouton edit/delete, ne pas lancer le drag
+                if (event.target.closest('.story-actions') || event.target.tagName === 'BUTTON' || event.target.tagName === 'A') {
+                    event.preventDefault();
+                    return;
+                }
                 draggedStoryId = card.dataset.storyId;
                 card.classList.add('dragging');
                 event.dataTransfer.effectAllowed = 'move';
                 event.stopPropagation();
             });
-            card.addEventListener('dragend', () => {
-                card.classList.remove('dragging');
-            });
+            card.addEventListener('dragend', () => card.classList.remove('dragging'));
         });
 
-        const lists = document.querySelectorAll('.story-list');
-        lists.forEach(list => {
-            list.addEventListener('dragover', event => {
-                event.preventDefault();
-                list.classList.add('drag-over');
-            });
-            list.addEventListener('dragleave', () => {
-                list.classList.remove('drag-over');
-            });
+        document.querySelectorAll('.story-list').forEach(list => {
+            list.addEventListener('dragover', e => { e.preventDefault(); list.classList.add('drag-over'); });
+            list.addEventListener('dragleave', () => list.classList.remove('drag-over'));
             list.addEventListener('drop', event => {
-                event.preventDefault();
-                list.classList.remove('drag-over');
-                if (!draggedStoryId) {
-                    return;
-                }
-                const maxStories = parseInt(list.dataset.maxStories || 0);
-                const currentStories = list.querySelectorAll('.story-card').length;
-                const card = document.querySelector(`[data-story-id="${draggedStoryId}"]`);
-                const oldList = card.parentElement;
+                event.preventDefault(); list.classList.remove('drag-over');
+                if (!draggedStoryId) return;
 
-                // Vérification WIP Limit (CORRECTION APPLIQUÉE ICI)
-                if (list !== oldList && maxStories > 0 && currentStories >= maxStories) {
-                    showToast("⚠️ Impossible: the column has reached its limit (" + currentStories + "/" + maxStories + ")");
-                    draggedStoryId = null;
-                    return;
+                const max = parseInt(list.dataset.maxStories || 0);
+                const current = list.querySelectorAll('.story-card').length;
+                const card = document.querySelector(`[data-story-id="${draggedStoryId}"]`);
+
+                if (list !== card.parentElement && max > 0 && current >= max) {
+                    showToast(`⚠️ Column limit reached (${current}/${max})`);
+                    draggedStoryId = null; return;
                 }
 
                 if (card) {
                     list.appendChild(card);
-                    syncPlaceholders();
-                    updateColumnCounts();
-
-                    const columnId = list.dataset.columnId;
-                    const storyId = draggedStoryId;
-
-                    fetch(`/boards/${boardId}/stories/${storyId}/move`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/x-www-form-urlencoded'
-                        },
-                        body: new URLSearchParams({columnId})
-                    }).then(response => {
-                        if (!response.ok) {
-                            showToast("⚠️ Server error while moving the story");
-                            setTimeout(() => { location.reload(); }, 1500);
-                        }
-                    }).catch(error => console.error('Failed to update story column', error));
+                    syncPlaceholders(); updateColumnCounts();
+                    fetch(`/boards/${boardId}/stories/${draggedStoryId}/move`, {
+                        method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                        body: new URLSearchParams({columnId: list.dataset.columnId})
+                    });
                 }
                 draggedStoryId = null;
             });
         });
 
-        syncPlaceholders();
-        updateColumnCounts();
+        syncPlaceholders(); updateColumnCounts();
     });
 </script>
-<div id="errorToast" class="toast-notification">Error message</div>
+<div id="errorToast" class="toast-notification">Error</div>
 </body>
 </html>

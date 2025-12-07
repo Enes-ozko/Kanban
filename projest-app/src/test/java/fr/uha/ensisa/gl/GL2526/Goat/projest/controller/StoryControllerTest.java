@@ -1,260 +1,239 @@
 package fr.uha.ensisa.gl.GL2526.Goat.projest.controller;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-
-import org.mockito.MockitoAnnotations;
-import org.springframework.web.servlet.ModelAndView;
-import org.springframework.http.ResponseEntity; // N'oubliez pas cet import !
-import org.springframework.http.HttpStatus;
-
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Board;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Story;
-import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.BoardColumnRepo; // Import ajouté
+import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.BoardColumnRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.BoardRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Collections;
-import java.util.Arrays;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@WebMvcTest(StoryController.class)
 public class StoryControllerTest {
 
-    private static final long TEST_BOARD_ID = 1L;
-    private static final long COLUMN_BACKLOG_ID = 0L;
+    @Autowired private MockMvc mockMvc;
+    @MockBean private RepoFactory repoFactory;
 
-    @Mock
-    private RepoFactory mockRepoFactory;
+    private BoardRepo boardRepo;
+    private BoardColumnRepo columnRepo;
+    private StoryRepo storyRepo;
 
-    @Mock
-    private BoardRepo mockBoardRepo;
-
-    @Mock
-    private StoryRepo mockStoryRepo;
-
-    @Mock
-    private BoardColumnRepo mockBoardColumnRepo;
-
-    @InjectMocks
-    private StoryController sut;
+    private final long BOARD_ID = 1L;
 
     @BeforeEach
     void setUp() {
-        MockitoAnnotations.openMocks(this);
+        boardRepo = mock(BoardRepo.class);
+        columnRepo = mock(BoardColumnRepo.class);
+        storyRepo = mock(StoryRepo.class);
 
-        when(mockRepoFactory.getBoardRepo()).thenReturn(mockBoardRepo);
-        when(mockRepoFactory.getStoryRepo()).thenReturn(mockStoryRepo);
-        when(mockRepoFactory.getBoardColumnRepo()).thenReturn(mockBoardColumnRepo);
-        when(mockBoardColumnRepo.findByBoardId(anyLong())).thenReturn(Collections.emptyList());
-    }
+        when(repoFactory.getBoardRepo()).thenReturn(boardRepo);
+        when(repoFactory.getBoardColumnRepo()).thenReturn(columnRepo);
+        when(repoFactory.getStoryRepo()).thenReturn(storyRepo);
 
-    @Test
-    @DisplayName("UT_01: Doit afficher le formulaire de création si le board existe")
-    void showCreateForm_should_return_view_with_model() {
-        when(mockBoardRepo.find(TEST_BOARD_ID)).thenReturn(new Board("Test Board"));
-
-        ModelAndView result = sut.showCreateForm(TEST_BOARD_ID);
-
-        assertEquals("story-form", result.getViewName());
-        assertTrue(result.getModel().containsKey("board"));
-        assertTrue(result.getModel().containsKey("columns"));
-    }
-
-    @Test
-    @DisplayName("UT_02: Doit rediriger vers la liste des boards si le board n'existe pas (GET)")
-    void showCreateForm_should_redirect_if_board_missing() {
-        when(mockBoardRepo.find(TEST_BOARD_ID)).thenReturn(null);
-
-        ModelAndView result = sut.showCreateForm(TEST_BOARD_ID);
-
-        assertEquals("redirect:/boards", result.getViewName());
-    }
-
-    @Test
-    @DisplayName("UT_03: Doit créer et persister une Story valide")
-    void createStory_should_persist_and_redirect() {
-
-        String storyName = "Nouvelle fonctionnalité";
-        when(mockBoardRepo.find(TEST_BOARD_ID)).thenReturn(new Board("Test Board"));
-
-
-        ModelAndView result = sut.createStory(TEST_BOARD_ID, storyName, COLUMN_BACKLOG_ID);
-
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, result.getViewName());
-        verify(mockStoryRepo, times(1)).persist(any(Story.class));
-    }
-
-    @Test
-    @DisplayName("UT_04: Ne doit pas créer de Story si le nom est vide (Validation)")
-    void createStory_should_fail_if_name_is_blank() {
-        String emptyName = "   ";
-        when(mockBoardRepo.find(TEST_BOARD_ID)).thenReturn(new Board("Test Board"));
-
-        ModelAndView result = sut.createStory(TEST_BOARD_ID, emptyName, COLUMN_BACKLOG_ID);
-
-        assertEquals("story-form", result.getViewName());
-        assertTrue(result.getModel().containsKey("error"), "Un message d'erreur doit être présent");
-        verify(mockStoryRepo, never()).persist(any(Story.class));
-    }
-
-    @Test
-    @DisplayName("UT_05: Doit rediriger vers la liste des boards si le board n'existe pas (POST)")
-    void createStory_should_redirect_if_board_missing() {
-        when(mockBoardRepo.find(TEST_BOARD_ID)).thenReturn(null);
-
-        ModelAndView result = sut.createStory(TEST_BOARD_ID, "Story Fantôme", COLUMN_BACKLOG_ID);
-
-        assertEquals("redirect:/boards", result.getViewName());
-        verify(mockStoryRepo, never()).persist(any());
-    }
-
-    @Test
-    @DisplayName("UT_06: moveStory - Doit trouver la colonne cible et déplacer la story")
-    void moveStory_should_execute_lambda_and_return_ok() {
-        // GIVEN
-        long boardId = 1L;
-        long storyId = 50L;
-        long targetColumnId = 200L;
-
-        Board mockBoard = new Board("Board Test");
-        Story mockStory = mock(Story.class);
-
-        fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn mockTargetColumn = mock(fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn.class);
-        when(mockTargetColumn.getId()).thenReturn(targetColumnId);
-
-        when(mockBoardRepo.find(boardId)).thenReturn(mockBoard);
-        when(mockStoryRepo.find(storyId)).thenReturn(mockStory);
-        when(mockBoardColumnRepo.findByBoardId(boardId)).thenReturn(Collections.singletonList(mockTargetColumn));
-        when(mockBoardColumnRepo.find(targetColumnId)).thenReturn(mockTargetColumn);
-
-        ResponseEntity<String> result = sut.moveStory(boardId, storyId, targetColumnId);
-
-        assertEquals(HttpStatus.OK, result.getStatusCode());
-        verify(mockStoryRepo, times(1)).persist(mockStory);
-    }
-
-    @Test
-    @DisplayName("UT_07: moveStory - Doit échouer ou rediriger si le board n'existe pas")
-    void moveStory_should_return_error_if_board_missing() {
-        when(mockBoardRepo.find(TEST_BOARD_ID)).thenReturn(null);
-
-        ResponseEntity<String> result = sut.moveStory(TEST_BOARD_ID, 1L, 2L);
-
-        assertTrue(result.getStatusCode().is4xxClientError() || result.getStatusCode().is3xxRedirection());
-
-        verify(mockStoryRepo, never()).persist(any());
+        when(boardRepo.find(BOARD_ID)).thenReturn(new Board("Test Board"));
     }
 
 
     @Test
-    @DisplayName("UT_08: createStory - Doit entrer dans la lambda et persister")
-    void createStory_should_execute_lambda_logic() {
-        // GIVEN
-        long boardId = 1L;
-        long targetColumnId = 100L;
-        String storyName = "Story Lambda Test";
-
-        Board mockBoard = new Board("Test Board");
-        fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn mockColumn = mock(fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn.class);
-        when(mockColumn.getId()).thenReturn(targetColumnId);
-
-        when(mockBoardRepo.find(boardId)).thenReturn(mockBoard);
-        when(mockBoardColumnRepo.findByBoardId(boardId)).thenReturn(Collections.singletonList(mockColumn));
-
-        ModelAndView result = sut.createStory(boardId, storyName, targetColumnId);
-
-        verify(mockStoryRepo, times(1)).persist(any(Story.class));
-        assertEquals("redirect:/boards/" + boardId, result.getViewName());
-    }
-    @Test
-    @DisplayName("UT_09: createStory - Erreur si la colonne est pleine (Couverture Lambda create)")
-    void createStory_should_fail_when_column_is_full() {
-        long boardId = 1L;
-        long columnId = 10L;
-        int maxStories = 2; // On fixe une limite
-
-        Board mockBoard = new Board("Board Test");
-
-        fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn mockColumn = mock(fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn.class);
-        when(mockColumn.getId()).thenReturn(columnId);
-        when(mockColumn.getMaxStories()).thenReturn(maxStories);
-        when(mockColumn.getName()).thenReturn("To Do");
-
-        Story s1 = mock(Story.class); when(s1.getBoardId()).thenReturn(boardId); when(s1.getColumnId()).thenReturn(columnId);
-        Story s2 = mock(Story.class); when(s2.getBoardId()).thenReturn(boardId); when(s2.getColumnId()).thenReturn(columnId);
-        List<Story> existingStories = Arrays.asList(s1, s2);
-
-        when(mockBoardRepo.find(boardId)).thenReturn(mockBoard);
-        when(mockBoardColumnRepo.find(columnId)).thenReturn(mockColumn);
-        when(mockStoryRepo.findAll()).thenReturn(existingStories);
-
-        ModelAndView result = sut.createStory(boardId, "Trop de travail", columnId);
-
-        assertEquals("story-form", result.getViewName());
-        assertTrue(result.getModel().containsKey("error"));
-        verify(mockStoryRepo, never()).persist(any(Story.class));
+    @DisplayName("GET New : Affichage succès")
+    void showCreateForm_Success() throws Exception {
+        mockMvc.perform(get("/boards/" + BOARD_ID + "/stories/new"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("story-form"));
     }
 
     @Test
-    @DisplayName("UT_10: moveStory - Erreur si la colonne cible est pleine (Couverture Lambda move)")
-    void moveStory_should_fail_when_target_column_is_full() {
-        // GIVEN
-        long boardId = 1L;
-        long storyId = 50L;
-        long currentColumnId = 10L;
-        long targetColumnId = 20L;
-        int maxStories = 1;
-
-        Story storyToMove = mock(Story.class);
-        when(storyToMove.getBoardId()).thenReturn(boardId);
-        when(storyToMove.getColumnId()).thenReturn(currentColumnId);
-
-        fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn targetColumn = mock(fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn.class);
-        when(targetColumn.getId()).thenReturn(targetColumnId);
-        when(targetColumn.getMaxStories()).thenReturn(maxStories);
-
-        Story existingStory = mock(Story.class);
-        when(existingStory.getBoardId()).thenReturn(boardId);
-        when(existingStory.getColumnId()).thenReturn(targetColumnId);
-
-        List<Story> allStories = Arrays.asList(existingStory, storyToMove);
-
-        when(mockStoryRepo.find(storyId)).thenReturn(storyToMove);
-        when(mockBoardColumnRepo.find(targetColumnId)).thenReturn(targetColumn);
-        when(mockStoryRepo.findAll()).thenReturn(allStories);
-
-        ResponseEntity<String> result = sut.moveStory(boardId, storyId, targetColumnId);
-
-        assertEquals(HttpStatus.BAD_REQUEST, result.getStatusCode());
-        assertEquals("Column is full", result.getBody());
-        verify(storyToMove, never()).setColumnId(targetColumnId);
+    @DisplayName("GET New : Redirection si Board introuvable")
+    void showCreateForm_BoardNotFound() throws Exception {
+        when(boardRepo.find(99L)).thenReturn(null);
+        mockMvc.perform(get("/boards/99/stories/new"))
+                .andExpect(status().is3xxRedirection());
     }
 
     @Test
-    @DisplayName("UT_11: createStory - Succès même avec limite si pas atteinte")
-    void createStory_should_succeed_with_limit_not_reached() {
-        long boardId = 1L;
-        long columnId = 10L;
+    @DisplayName("POST Create : Succès")
+    void create_Success() throws Exception {
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
+                        .param("name", "New Story")
+                        .param("column", "10"))
+                .andExpect(status().is3xxRedirection());
+        verify(storyRepo).persist(any(Story.class));
+    }
 
-        Board mockBoard = new Board("Test");
-        fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn mockColumn = mock(fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn.class);
-        when(mockColumn.getMaxStories()).thenReturn(5);
+    @Test
+    @DisplayName("POST Create : Erreur si Nom Vide")
+    void create_EmptyName() throws Exception {
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
+                        .param("name", "") // Nom vide
+                        .param("column", "10"))
+                .andExpect(status().isOk()) // Reste sur le formulaire
+                .andExpect(model().attributeExists("error"));
+        verify(storyRepo, never()).persist(any());
+    }
 
-        when(mockBoardRepo.find(boardId)).thenReturn(mockBoard);
-        when(mockBoardColumnRepo.find(columnId)).thenReturn(mockColumn);
-        when(mockStoryRepo.findAll()).thenReturn(Collections.emptyList());
+    @Test
+    @DisplayName("POST Create : Redirection si Board introuvable")
+    void create_BoardNotFound() throws Exception {
+        when(boardRepo.find(99L)).thenReturn(null);
+        mockMvc.perform(post("/boards/99/stories")
+                        .param("name", "S")
+                        .param("column", "10"))
+                .andExpect(status().is3xxRedirection());
+    }
 
-        sut.createStory(boardId, "Ok Story", columnId);
+    @Test
+    @DisplayName("POST Create : Erreur WIP Limit (Colonne pleine)")
+    void create_WIPLimit() throws Exception {
+        long colId = 10L;
+        BoardColumn col = new BoardColumn(BOARD_ID, "Col", 1, 1); // Max 1
+        col.setId(colId);
 
-        verify(mockStoryRepo).persist(any(Story.class));
+        when(columnRepo.find(colId)).thenReturn(col);
+        when(storyRepo.findAll()).thenReturn(List.of(new Story(BOARD_ID, "Exist", colId)));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
+                        .param("name", "Trop")
+                        .param("column", String.valueOf(colId)))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeExists("error"));
+
+        verify(storyRepo, never()).persist(any());
+    }
+
+    @Test
+    @DisplayName("GET Edit : Affichage succès")
+    void showEditForm_Success() throws Exception {
+        when(storyRepo.find(10L)).thenReturn(new Story(BOARD_ID, "S"));
+        mockMvc.perform(get("/boards/" + BOARD_ID + "/stories/10/edit"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("story-form"));
+    }
+
+    @Test
+    @DisplayName("GET Edit : Redirection si Story introuvable")
+    void showEditForm_StoryNotFound() throws Exception {
+        when(storyRepo.find(anyLong())).thenReturn(null);
+        mockMvc.perform(get("/boards/" + BOARD_ID + "/stories/999/edit"))
+                .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    @DisplayName("POST Update : Succès")
+    void update_Success() throws Exception {
+        Story s = new Story(BOARD_ID, "Old", 5L); s.setId(10L);
+        when(storyRepo.find(10L)).thenReturn(s);
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/10/edit")
+                        .param("name", "Updated")
+                        .param("column", "5"))
+                .andExpect(status().is3xxRedirection());
+        verify(storyRepo).persist(s);
+    }
+
+    @Test
+    @DisplayName("POST Update : Erreur si Nom Vide")
+    void update_EmptyName() throws Exception {
+        Story s = new Story(BOARD_ID, "Old", 5L); s.setId(10L);
+        when(storyRepo.find(10L)).thenReturn(s);
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/10/edit")
+                        .param("name", "") // Vide
+                        .param("column", "5"))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeExists("error"));
+    }
+
+    @Test
+    @DisplayName("POST Update : Erreur WIP Limit lors du changement de colonne")
+    void update_WIPLimit() throws Exception {
+        long targetId = 20L;
+        Story current = new Story(BOARD_ID, "S", 5L); current.setId(10L);
+        BoardColumn target = new BoardColumn(BOARD_ID, "T", 1, 1); target.setId(targetId);
+        Story blocker = new Story(BOARD_ID, "Block", targetId); blocker.setId(99L);
+
+        when(storyRepo.find(10L)).thenReturn(current);
+        when(columnRepo.find(targetId)).thenReturn(target);
+        when(storyRepo.findAll()).thenReturn(List.of(blocker));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/10/edit")
+                        .param("name", "New")
+                        .param("column", String.valueOf(targetId)))
+                .andExpect(status().isOk()) // Reste sur le formulaire
+                .andExpect(model().attributeExists("error"));
+
+        verify(storyRepo, never()).persist(any());
+    }
+
+    @Test
+    @DisplayName("POST Update : Redirection si Story introuvable")
+    void update_StoryNotFound() throws Exception {
+        when(storyRepo.find(anyLong())).thenReturn(null);
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/999/edit")
+                        .param("name", "S"))
+                .andExpect(status().is3xxRedirection());
+    }
+
+
+    @Test
+    @DisplayName("POST Delete : Succès")
+    void delete_Success() throws Exception {
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/10/delete"))
+                .andExpect(status().is3xxRedirection());
+        verify(storyRepo).remove(10L);
+    }
+
+    @Test
+    @DisplayName("POST Move : Succès")
+    void move_Success() throws Exception {
+        Story s = new Story(BOARD_ID, "S"); s.setId(100L);
+        when(storyRepo.find(100L)).thenReturn(s);
+        when(columnRepo.find(5L)).thenReturn(new BoardColumn(BOARD_ID, "C", 1, 0));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/100/move")
+                        .param("columnId", "5"))
+                .andExpect(status().isOk());
+        verify(storyRepo).persist(s);
+    }
+
+    @Test
+    @DisplayName("POST Move : Erreur 404 si Story ou Colonne introuvable")
+    void move_NotFound() throws Exception {
+        when(storyRepo.find(anyLong())).thenReturn(null); // Story pas trouvée
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/999/move")
+                        .param("columnId", "5"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("POST Move : Erreur 400 si Colonne Pleine")
+    void move_ColumnFull() throws Exception {
+        long colId = 20L;
+        Story s = new Story(BOARD_ID, "S", 5L); s.setId(10L);
+        BoardColumn c = new BoardColumn(BOARD_ID, "C", 1, 1); c.setId(colId);
+
+        when(storyRepo.find(10L)).thenReturn(s);
+        when(columnRepo.find(colId)).thenReturn(c);
+        when(storyRepo.findAll()).thenReturn(List.of(new Story(BOARD_ID, "Block", colId)));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/10/move")
+                        .param("columnId", String.valueOf(colId)))
+                .andExpect(status().isBadRequest());
     }
 }

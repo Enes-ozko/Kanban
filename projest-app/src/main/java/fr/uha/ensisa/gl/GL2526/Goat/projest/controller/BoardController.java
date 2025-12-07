@@ -1,28 +1,23 @@
 package fr.uha.ensisa.gl.GL2526.Goat.projest.controller;
 
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import java.util.Collection;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.ModelAndView;
 
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Board;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Story;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumn;
-import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
 
 @Controller
@@ -87,8 +82,6 @@ public class BoardController {
 
         return modelAndView;
     }
-
-
 
     private List<BoardColumn> createDefaultColumnsIfEmpty(long boardId) {
         List<BoardColumn> columns = (List<BoardColumn>) repoFactory.getBoardColumnRepo().findByBoardId(boardId);

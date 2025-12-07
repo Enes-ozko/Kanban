@@ -2,42 +2,40 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>Create Story</title>
+    <title th:text="${story != null} ? 'Edit ' + ${story.name} : 'Create Story'">Story Form</title>
     <style>
+        /* Reprise du style de column-edit.html pour l'harmonisation */
         :root {
             --bg: #050816;
-            --card-bg: rgba(15, 23, 42, 0.95);
             --accent: #6366f1;
             --accent-strong: #4f46e5;
+            --accent-soft: rgba(99, 102, 241, 0.45);
             --text-main: #e5e7eb;
             --text-muted: #9ca3af;
             --text-soft: #6b7280;
-            --border-subtle: rgba(148, 163, 184, 0.45);
             --radius-lg: 18px;
             --radius-md: 11px;
-            --shadow-soft: 0 26px 60px rgba(15, 23, 42, 0.85);
+            --shadow-soft: 0 22px 55px rgba(15, 23, 42, 0.9);
         }
 
-        *, *::before, *::after {
-            box-sizing: border-box;
-        }
+        *, *::before, *::after { box-sizing: border-box; }
 
         body {
             margin: 0;
             min-height: 100vh;
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
-            "Segoe UI", sans-serif;
+            font-family: system-ui, -apple-system, sans-serif;
             color: var(--text-main);
             background:
                     radial-gradient(circle at top left, rgba(59, 130, 246, 0.4), transparent 58%),
                     radial-gradient(circle at bottom right, rgba(236, 72, 153, 0.38), transparent 60%),
+                    radial-gradient(circle at top right, rgba(56, 189, 248, 0.25), transparent 60%),
                     var(--bg);
         }
 
         .page-shell {
-            max-width: 640px;
+            padding: 26px 16px 40px;
+            max-width: 600px;
             margin: 0 auto;
-            padding: 36px 18px 48px;
         }
 
         .back-link {
@@ -47,180 +45,129 @@
             font-size: 13px;
             color: var(--text-soft);
             text-decoration: none;
-            padding: 6px 12px;
+            padding: 6px 11px;
             border-radius: 999px;
-            border: 1px solid rgba(148, 163, 184, 0.4);
-            background: rgba(15, 23, 42, 0.6);
-            transition: transform 0.08s ease, border-color 0.12s ease,
-            background 0.12s ease;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(18px);
+            transition: all 0.12s ease;
         }
-
         .back-link:hover {
-            border-color: rgba(148, 163, 184, 0.8);
-            background: rgba(15, 23, 42, 0.85);
+            background: rgba(15, 23, 42, 0.95);
             transform: translateY(-1px);
         }
 
-        .form-card {
-            margin-top: 18px;
+        h1 { font-size: 24px; margin: 20px 0 10px; }
+
+        .form-shell {
+            padding: 25px;
             border-radius: var(--radius-lg);
-            border: 1px solid var(--border-subtle);
-            background: radial-gradient(circle at top left,
-            rgba(148, 163, 184, 0.18),
-            var(--card-bg));
-            padding: 28px 24px 26px;
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            background: radial-gradient(circle at top left, rgba(148, 163, 184, 0.20), rgba(15, 23, 42, 0.98));
             box-shadow: var(--shadow-soft);
-            backdrop-filter: blur(20px);
+            backdrop-filter: blur(22px);
         }
 
-        .form-title {
-            margin: 0;
-            font-size: 22px;
+        .form-group { margin-bottom: 20px; }
+        .form-group label {
+            display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500; color: var(--text-muted);
         }
 
-        .form-subtitle {
-            margin: 6px 0 22px;
-            font-size: 13px;
-            color: var(--text-soft);
-        }
-
-        form {
-            display: flex;
-            flex-direction: column;
-            gap: 18px;
-        }
-
-        .field {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        label {
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--text-muted);
-            letter-spacing: 0.03em;
-        }
-
-        input[type="text"],
-        select {
+        .form-group input[type="text"],
+        .form-group select {
             width: 100%;
-            font: inherit;
-            color: var(--text-main);
-            background: rgba(15, 23, 42, 0.9);
+            padding: 10px 14px;
             border-radius: var(--radius-md);
-            border: 1px solid rgba(148, 163, 184, 0.5);
-            padding: 11px 14px;
+            border: 1px solid rgba(148, 163, 184, 0.55);
+            background: rgba(15, 23, 42, 0.7);
+            color: var(--text-main);
+            font-size: 16px;
             outline: none;
-            transition: border-color 0.12s ease, box-shadow 0.12s ease,
-            transform 0.06s ease;
+            transition: all 0.15s ease;
         }
 
-        input[type="text"]:focus,
-        select:focus {
+        .form-group input:focus, .form-group select:focus {
             border-color: var(--accent);
-            box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.45);
-            transform: translateY(-1px);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
         }
 
         .error-banner {
-            margin-bottom: 20px;
-            padding: 16px 20px;
-            border-radius: var(--radius-md);
-            background: rgba(127, 29, 29, 0.4);
-            border: 1px solid rgba(248, 113, 113, 0.3);
-            color: #fecaca;
-            font-size: 14px;
-            font-weight: 500;
-            line-height: 1.5;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
-            backdrop-filter: blur(8px);
-            /* Petite animation d'apparition */
-            animation: slideIn 0.3s ease-out;
+            margin-bottom: 20px; padding: 12px 16px; border-radius: 8px;
+            background: rgba(220, 38, 38, 0.2); border: 1px solid rgba(220, 38, 38, 0.4);
+            color: #fca5a5; font-size: 14px;
         }
 
-        @keyframes slideIn {
-            from { opacity: 0; transform: translateY(-10px); }
-            to { opacity: 1; transform: translateY(0); }
+        .actions { display: flex; gap: 12px; margin-top: 30px; }
+
+        .btn-primary, .btn-ghost {
+            border-radius: 999px; border: 1px solid rgba(148, 163, 184, 0.55);
+            padding: 9px 18px; font-size: 14px; font-weight: 500; cursor: pointer;
+            text-decoration: none; flex-grow: 1; display: flex; justify-content: center;
+            transition: transform 0.08s ease;
         }
 
-        .actions-row {
-            display: flex;
-            justify-content: flex-end;
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-strong), var(--accent));
+            color: #e5e7eb; border: none;
+            box-shadow: 0 10px 20px rgba(30, 64, 175, 0.5);
         }
-
-        button {
-            border-radius: 999px;
-            border: none;
-            padding: 10px 22px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            color: #e5e7eb;
-            background: linear-gradient(135deg, var(--accent-strong), #22c55e);
-            box-shadow: 0 18px 35px rgba(30, 64, 175, 0.85);
-            transition: transform 0.08s ease, box-shadow 0.08s ease,
-            filter 0.12s ease;
+        .btn-ghost {
+            background: rgba(15, 23, 42, 0.7); color: var(--text-main);
         }
-
-        button:hover {
-            transform: translateY(-1px);
-            filter: brightness(1.05);
-            box-shadow: 0 24px 40px rgba(15, 23, 42, 0.95);
-        }
-
-        button:active {
-            transform: translateY(0);
-            box-shadow: 0 12px 24px rgba(15, 23, 42, 0.9);
-        }
+        .btn-primary:hover, .btn-ghost:hover { transform: translateY(-1px); }
     </style>
 </head>
 <body>
+
 <div class="page-shell">
     <a class="back-link" th:href="@{'/boards/' + ${board.id}}">
-        <span>&larr;</span>
-        <span>Back to board</span>
+        <span class="icon">&larr;</span>
+        <span>Back to Board</span>
     </a>
 
-    <section class="form-card">
-        <h1 class="form-title">Create a story</h1>
-        <p class="form-subtitle">
-            for <strong th:text="${board.name}">Board</strong>
-        </p>
+    <h1 th:text="${story != null} ? 'Edit Story' : 'Create a story'">Create Story</h1>
 
+    <div class="form-shell">
         <div class="error-banner" th:if="${error}">
-            <span th:text="${error}">Error message placeholder</span>
+            <span th:text="${error}">Error message</span>
         </div>
 
-        <form th:action="@{'/boards/' + ${board.id} + '/stories'}" method="post">
-            <div class="field">
-                <label for="storyName">Story title</label>
+        <form th:action="${story != null}
+                         ? @{'/boards/' + ${board.id} + '/stories/' + ${story.id} + '/edit'}
+                         : @{'/boards/' + ${board.id} + '/stories'}"
+              method="post">
+
+            <div class="form-group">
+                <label for="name">Story Description</label>
                 <input type="text"
-                       id="storyName"
+                       id="name"
                        name="name"
-                       placeholder="Fix login bug"
-                       required>
+                       th:value="${story != null} ? ${story.name} : (${name} ?: '')"
+                       required
+                       placeholder="e.g. Fix login bug on Safari"
+                       autofocus>
             </div>
 
-            <div class="field">
-                <label for="column">Initial column</label>
+            <div class="form-group">
+                <label for="column">Column</label>
                 <select id="column" name="column">
-                    <option th:each="column : ${columns}"
-                            th:value="${column.id}"
-                            th:text="${column.name}">
+                    <option th:each="col : ${columns}"
+                            th:value="${col.id}"
+                            th:text="${col.name}"
+                            th:selected="${story != null} ? (${col.id} == ${story.columnId}) : false">
                     </option>
                 </select>
             </div>
 
-            <div class="actions-row">
-                <button type="submit">Create story</button>
+            <div class="actions">
+                <a th:href="@{'/boards/' + ${board.id}}" class="btn-ghost">Cancel</a>
+                <button type="submit" class="btn-primary">
+                    <span th:text="${story != null} ? 'Save Changes' : 'Create Story'">Action</span>
+                </button>
             </div>
         </form>
-    </section>
+    </div>
 </div>
+
 </body>
 </html>
