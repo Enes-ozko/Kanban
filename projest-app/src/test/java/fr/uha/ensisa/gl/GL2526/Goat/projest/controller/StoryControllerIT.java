@@ -23,23 +23,32 @@ public class StoryControllerIT {
         host = System.getProperty("host", "localhost");
         port = System.getProperty("servlet.port", "9091");
 
-        ChromeOptions options = new ChromeOptions();
-        options.addArguments("--remote-allow-origins=*");
-        // options.addArguments("--headless"); // Décommenter pour ne pas voir le navigateur
 
         String remoteProperty = System.getProperty("selenium.remote.browser");
+
+        System.out.println("DEBUG: selenium.remote.browser = " + remoteProperty);
+
+        ChromeOptions options = new ChromeOptions();
+        options.addArguments("--remote-allow-origins=*");
+        options.addArguments("--headless"); // Exécuter en mode headless
+        options.addArguments("--no-sandbox"); // Bonnes pratiques pour l'IT
+        options.addArguments("--disable-dev-shm-usage"); // Bonnes pratiques pour l'IT
+
         if (remoteProperty != null && "true".equalsIgnoreCase(remoteProperty)) {
+            System.out.println("DEBUG: Running in REMOTE mode (GitLab)");
             driver = new org.openqa.selenium.remote.RemoteWebDriver(
-                    new java.net.URL("http://selenium:4444"), options
+                    new java.net.URL("http://selenium:4444"),
+                    options
             );
         } else {
-            WebDriverManager.chromedriver().setup();
+            System.out.println("DEBUG: Running in LOCAL mode");
+            io.github.bonigarcia.wdm.WebDriverManager.chromedriver().setup();
             driver = new org.openqa.selenium.chrome.ChromeDriver(options);
         }
 
-        driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(2));
+        // Attente implicite de 10 secondes pour tous les findElement
+        driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(10));
     }
-
     @AfterAll
     public void shutdownWebDriver() {
         if (driver != null) {
