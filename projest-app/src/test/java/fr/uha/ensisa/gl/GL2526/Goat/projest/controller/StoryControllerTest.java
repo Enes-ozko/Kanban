@@ -47,13 +47,9 @@ public class StoryControllerTest {
         when(repoFactory.getBoardColumnRepo()).thenReturn(columnRepo);
         when(repoFactory.getStoryRepo()).thenReturn(storyRepo);
 
-        // Configuration par défaut : Le board existe
         when(boardRepo.find(BOARD_ID)).thenReturn(new Board("Test Board"));
     }
 
-    // ==========================================
-    // 1. CRÉATION (Create)
-    // ==========================================
 
     @Test
     @DisplayName("GET New : Affichage succès")
@@ -110,21 +106,16 @@ public class StoryControllerTest {
         col.setId(colId);
 
         when(columnRepo.find(colId)).thenReturn(col);
-        // Simuler qu'une story existe déjà dans cette colonne
         when(storyRepo.findAll()).thenReturn(List.of(new Story(BOARD_ID, "Exist", colId)));
 
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
                         .param("name", "Trop")
                         .param("column", String.valueOf(colId)))
                 .andExpect(status().isOk())
-                .andExpect(model().attributeExists("error")); // Message d'erreur
+                .andExpect(model().attributeExists("error"));
 
         verify(storyRepo, never()).persist(any());
     }
-
-    // ==========================================
-    // 2. ÉDITION (Edit / Update)
-    // ==========================================
 
     @Test
     @DisplayName("GET Edit : Affichage succès")
@@ -179,7 +170,6 @@ public class StoryControllerTest {
 
         when(storyRepo.find(10L)).thenReturn(current);
         when(columnRepo.find(targetId)).thenReturn(target);
-        // Simulation : la colonne cible contient déjà 'blocker'
         when(storyRepo.findAll()).thenReturn(List.of(blocker));
 
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/10/edit")
@@ -200,9 +190,6 @@ public class StoryControllerTest {
                 .andExpect(status().is3xxRedirection());
     }
 
-    // ==========================================
-    // 3. SUPPRESSION & DÉPLACEMENT
-    // ==========================================
 
     @Test
     @DisplayName("POST Delete : Succès")
@@ -243,7 +230,6 @@ public class StoryControllerTest {
 
         when(storyRepo.find(10L)).thenReturn(s);
         when(columnRepo.find(colId)).thenReturn(c);
-        // Colonne pleine
         when(storyRepo.findAll()).thenReturn(List.of(new Story(BOARD_ID, "Block", colId)));
 
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/10/move")

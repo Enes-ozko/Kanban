@@ -19,7 +19,6 @@ public class StoryController {
     @Autowired
     private RepoFactory repoFactory;
 
-    // --- CRÉATION ---
 
     @GetMapping("/new")
     public ModelAndView showCreateForm(@PathVariable("boardId") long boardId) {
@@ -69,7 +68,6 @@ public class StoryController {
         return new ModelAndView("redirect:/boards/" + boardId);
     }
 
-    // --- MODIFICATION ---
 
     @GetMapping("/{storyId}/edit")
     public ModelAndView showEditForm(@PathVariable("boardId") long boardId,
@@ -123,7 +121,6 @@ public class StoryController {
         return new ModelAndView("redirect:/boards/" + boardId);
     }
 
-    // --- SUPPRESSION ---
 
     @PostMapping("/{storyId}/delete")
     public ModelAndView deleteStory(@PathVariable("boardId") long boardId,
@@ -132,7 +129,6 @@ public class StoryController {
         return new ModelAndView("redirect:/boards/" + boardId);
     }
 
-    // --- DÉPLACEMENT ---
 
     @PostMapping("/{storyId}/move")
     public ResponseEntity<String> moveStory(@PathVariable("boardId") long boardId,

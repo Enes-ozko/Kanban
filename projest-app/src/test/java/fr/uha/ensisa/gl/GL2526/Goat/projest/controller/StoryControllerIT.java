@@ -63,7 +63,6 @@ public class StoryControllerIT {
         driver.findElement(By.cssSelector("button[type='submit']")).click();
         Thread.sleep(800);
 
-        // 2. RÉCUPÉRATION ID BOARD
         if (driver.getCurrentUrl().endsWith("/boards")) {
             driver.findElement(By.className("board-card")).click();
             Thread.sleep(500);
@@ -73,15 +72,12 @@ public class StoryControllerIT {
         assertTrue(currentUrl.contains("/boards/"), "Devrait être sur une page de board");
         String boardId = currentUrl.substring(currentUrl.lastIndexOf("/") + 1);
 
-        // 3. CRÉATION DE LA STORY
         driver.get(getBaseUrl() + "/boards/" + boardId + "/stories/new");
 
         String pageSource = driver.getPageSource();
-        // Vérification flexible du titre
         assertTrue(pageSource.contains("Create a story") || pageSource.contains("Create Story") || pageSource.contains("Edit Story"),
                 "Titre de page incorrect");
 
-        // --- CORRECTION ICI : id("name") au lieu de id("storyName") ---
         driver.findElement(By.id("name")).sendKeys("Story Originale");
 
         driver.findElement(By.cssSelector("button[type='submit']")).click();
@@ -92,7 +88,6 @@ public class StoryControllerIT {
         assertTrue(driver.getPageSource().contains("Story Originale"),
                 "La story créée devrait être visible");
 
-        // 4. MODIFICATION (EDIT)
         WebElement editBtn = driver.findElement(By.cssSelector(".story-card .story-btn-edit"));
         editBtn.click();
 
@@ -110,14 +105,12 @@ public class StoryControllerIT {
         assertTrue(boardPageSource.contains("Story Modifiée"), "Nom mis à jour attendu");
         assertFalse(boardPageSource.contains("Story Originale"), "Ancien nom ne doit plus être là");
 
-        // 5. SUPPRESSION (DELETE)
         WebElement deleteBtn = driver.findElement(By.cssSelector(".story-card .story-btn-delete"));
         deleteBtn.click();
 
         try {
             driver.switchTo().alert().accept();
         } catch (Exception e) {
-            // Ignorer si pas d'alerte
         }
 
         Thread.sleep(800);
