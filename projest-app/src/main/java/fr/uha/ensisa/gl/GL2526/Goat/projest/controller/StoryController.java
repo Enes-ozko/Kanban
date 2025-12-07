@@ -7,6 +7,10 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.ModelAndView;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.stream.Collectors;
+
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Board;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Story;
@@ -45,24 +49,58 @@ public class StoryController {
             return mav;
         }
 
-        long finalColumnId = (columnId == null) ? 0L : columnId;
-
-        BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(finalColumnId);
-        if (targetColumn != null && targetColumn.getMaxStories() > 0) {
+        // New stories always go to backlog at the top (position = 0)
+        // Find backlog column - create default columns if needed
+        Collection<BoardColumn> columnsCollection = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
+        List<BoardColumn> columns = columnsCollection.stream().collect(Collectors.toList());
+        if (columns.isEmpty()) {
+            // Create default columns (including BACKLOG) if they don't exist
+            int position = 1;
+            for (fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumn staticColumn : fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumn.values()) {
+                BoardColumn column = new BoardColumn(boardId, staticColumn.getDisplayName(), position++, 0);
+                repoFactory.getBoardColumnRepo().persist(column);
+            }
+            columnsCollection = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
+            columns = columnsCollection.stream().collect(Collectors.toList());
+        }
+        
+        BoardColumn backlogColumn = columns.stream()
+                .filter(col -> col.getName().equals("BACKLOG"))
+                .findFirst()
+                .orElse(null);
+        
+        if (backlogColumn == null) {
+            // Fallback: if no backlog column found, create one
+            backlogColumn = new BoardColumn(boardId, "BACKLOG", 1, 0);
+            repoFactory.getBoardColumnRepo().persist(backlogColumn);
+        }
+        
+        long backlogColumnId = backlogColumn.getId();
+        
+        if (backlogColumn.getMaxStories() > 0) {
             long currentStoriesCount = repoFactory.getStoryRepo()
                     .findAll().stream()
-                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == finalColumnId)
+                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == backlogColumnId)
                     .count();
 
-            if (currentStoriesCount >= targetColumn.getMaxStories()) {
+            if (currentStoriesCount >= backlogColumn.getMaxStories()) {
                 ModelAndView mav = showCreateForm(boardId);
-                mav.addObject("error", "Limite WIP atteinte (" + currentStoriesCount + "/" + targetColumn.getMaxStories() + ")");
+                mav.addObject("error", "Limite WIP atteinte (" + currentStoriesCount + "/" + backlogColumn.getMaxStories() + ")");
                 mav.addObject("name", name);
                 return mav;
             }
         }
 
-        Story story = new Story(boardId, name.trim(), finalColumnId);
+        // Shift existing stories in backlog down by 1 to make room at the top
+        repoFactory.getStoryRepo().findAll().stream()
+                .filter(s -> s.getBoardId() == boardId && s.getColumnId() == backlogColumnId)
+                .forEach(s -> {
+                    s.setPosition(s.getPosition() + 1);
+                    repoFactory.getStoryRepo().persist(s);
+                });
+
+        // Create new story at position 0 (top of backlog)
+        Story story = new Story(boardId, name.trim(), backlogColumnId, 0);
         repoFactory.getStoryRepo().persist(story);
 
         return new ModelAndView("redirect:/boards/" + boardId);
@@ -133,7 +171,8 @@ public class StoryController {
     @PostMapping("/{storyId}/move")
     public ResponseEntity<String> moveStory(@PathVariable("boardId") long boardId,
                                             @PathVariable("storyId") long storyId,
-                                            @RequestParam("columnId") long columnId) {
+                                            @RequestParam("columnId") long columnId,
+                                            @RequestParam(value = "position", required = false) Integer position) {
         Story story = repoFactory.getStoryRepo().find(storyId);
         BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(columnId);
 
@@ -147,6 +186,60 @@ public class StoryController {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Column is full");
             }
         }
+
+        long oldColumnId = story.getColumnId();
+        int oldPosition = story.getPosition();
+        boolean isMovingToDifferentColumn = (oldColumnId != columnId);
+
+        if (isMovingToDifferentColumn) {
+            // Moving to another column: place at bottom (highest position + 1)
+            int maxPosition = repoFactory.getStoryRepo().findAll().stream()
+                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId)
+                    .mapToInt(Story::getPosition)
+                    .max()
+                    .orElse(-1);
+            story.setPosition(maxPosition + 1);
+            
+            // Remove from old column and shift remaining stories up
+            repoFactory.getStoryRepo().findAll().stream()
+                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == oldColumnId && s.getPosition() > oldPosition)
+                    .forEach(s -> {
+                        s.setPosition(s.getPosition() - 1);
+                        repoFactory.getStoryRepo().persist(s);
+                    });
+        } else {
+            // Moving within same column: reorder based on position parameter
+            if (position != null) {
+                int targetPosition = position;
+                
+                if (targetPosition != oldPosition) {
+                    // Shift stories to make room
+                    if (targetPosition < oldPosition) {
+                        // Moving up: shift stories down
+                        repoFactory.getStoryRepo().findAll().stream()
+                                .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId 
+                                        && s.getId() != storyId 
+                                        && s.getPosition() >= targetPosition && s.getPosition() < oldPosition)
+                                .forEach(s -> {
+                                    s.setPosition(s.getPosition() + 1);
+                                    repoFactory.getStoryRepo().persist(s);
+                                });
+                    } else {
+                        // Moving down: shift stories up
+                        repoFactory.getStoryRepo().findAll().stream()
+                                .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId 
+                                        && s.getId() != storyId 
+                                        && s.getPosition() > oldPosition && s.getPosition() <= targetPosition)
+                                .forEach(s -> {
+                                    s.setPosition(s.getPosition() - 1);
+                                    repoFactory.getStoryRepo().persist(s);
+                                });
+                    }
+                    story.setPosition(targetPosition);
+                }
+            }
+        }
+
         story.setColumnId(columnId);
         repoFactory.getStoryRepo().persist(story);
         return ResponseEntity.ok("Moved");

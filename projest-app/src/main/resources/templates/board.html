@@ -352,40 +352,95 @@
                     return;
                 }
                 draggedStoryId = card.dataset.storyId;
+                // Store original column ID to detect same-column moves
+                const originalList = card.closest('.story-list');
+                if (originalList) {
+                    card.dataset.originalColumnId = originalList.dataset.columnId;
+                }
                 card.classList.add('dragging');
                 event.dataTransfer.effectAllowed = 'move';
                 event.stopPropagation();
             });
-            card.addEventListener('dragend', () => card.classList.remove('dragging'));
+            card.addEventListener('dragend', () => {
+                card.classList.remove('dragging');
+                delete card.dataset.originalColumnId;
+            });
         });
 
         document.querySelectorAll('.story-list').forEach(list => {
-            list.addEventListener('dragover', e => { e.preventDefault(); list.classList.add('drag-over'); });
+            list.addEventListener('dragover', e => { 
+                e.preventDefault(); 
+                list.classList.add('drag-over');
+            });
             list.addEventListener('dragleave', () => list.classList.remove('drag-over'));
             list.addEventListener('drop', event => {
-                event.preventDefault(); list.classList.remove('drag-over');
+                event.preventDefault(); 
+                list.classList.remove('drag-over');
                 if (!draggedStoryId) return;
 
                 const max = parseInt(list.dataset.maxStories || 0);
-                const current = list.querySelectorAll('.story-card').length;
                 const card = document.querySelector(`[data-story-id="${draggedStoryId}"]`);
+                const targetColumnId = list.dataset.columnId;
+                const isSameColumn = card && card.dataset.originalColumnId === targetColumnId;
 
-                if (list !== card.parentElement && max > 0 && current >= max) {
-                    showToast(`⚠️ Column limit reached (${current}/${max})`);
-                    draggedStoryId = null; return;
+                if (!isSameColumn) {
+                    const current = list.querySelectorAll('.story-card:not(.dragging)').length;
+                    if (max > 0 && current >= max) {
+                        showToast(`⚠️ Column limit reached (${current}/${max})`);
+                        draggedStoryId = null; 
+                        return;
+                    }
                 }
 
                 if (card) {
-                    list.appendChild(card);
-                    syncPlaceholders(); updateColumnCounts();
+                    // Calculate position based on drop location
+                    const afterElement = getDragAfterElement(list, event.clientY);
+                    if (afterElement == null) {
+                        list.appendChild(card);
+                    } else {
+                        list.insertBefore(card, afterElement);
+                    }
+                    
+                    // Calculate the new position (index in the list, excluding dragging card)
+                    const cards = Array.from(list.querySelectorAll('.story-card:not(.dragging)'));
+                    const newPosition = cards.indexOf(card);
+                    
+                    syncPlaceholders(); 
+                    updateColumnCounts();
+                    
+                    // Send move request with position
+                    const params = {columnId: targetColumnId};
+                    if (isSameColumn) {
+                        // Reordering within same column: send position
+                        params.position = newPosition;
+                    }
+                    // If moving to different column, position will be set to bottom by backend
+                    
                     fetch(`/boards/${boardId}/stories/${draggedStoryId}/move`, {
-                        method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-                        body: new URLSearchParams({columnId: list.dataset.columnId})
+                        method: 'POST', 
+                        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                        body: new URLSearchParams(params)
                     });
                 }
                 draggedStoryId = null;
             });
         });
+
+        // Helper function to find the element after which to insert
+        function getDragAfterElement(container, y) {
+            const draggableElements = [...container.querySelectorAll('.story-card:not(.dragging)')];
+            
+            return draggableElements.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+                
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset: offset, element: child };
+                } else {
+                    return closest;
+                }
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
 
         syncPlaceholders(); updateColumnCounts();
     });

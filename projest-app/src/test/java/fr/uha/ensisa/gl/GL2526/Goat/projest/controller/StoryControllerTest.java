@@ -24,6 +24,8 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
+
 
 @WebMvcTest(StoryController.class)
 public class StoryControllerTest {
@@ -48,6 +50,9 @@ public class StoryControllerTest {
         when(repoFactory.getStoryRepo()).thenReturn(storyRepo);
 
         when(boardRepo.find(BOARD_ID)).thenReturn(new Board("Test Board"));
+        // Default: no backlog column or backlog without WIP limit (for most tests)
+        when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(Collections.emptyList());
+        when(storyRepo.findAll()).thenReturn(Collections.emptyList());
     }
 
 
@@ -101,16 +106,20 @@ public class StoryControllerTest {
     @Test
     @DisplayName("POST Create : Erreur WIP Limit (Colonne pleine)")
     void create_WIPLimit() throws Exception {
-        long colId = 10L;
-        BoardColumn col = new BoardColumn(BOARD_ID, "Col", 1, 1); // Max 1
-        col.setId(colId);
+        // New stories always go to backlog (columnId = 0), so test backlog WIP limit
+        long backlogColumnId = 0L;
+        BoardColumn backlogCol = new BoardColumn(BOARD_ID, "BACKLOG", 1, 1); // Max 1
+        backlogCol.setId(backlogColumnId);
 
-        when(columnRepo.find(colId)).thenReturn(col);
-        when(storyRepo.findAll()).thenReturn(List.of(new Story(BOARD_ID, "Exist", colId)));
+        // Mock findByBoardId to return the backlog column
+        when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(backlogCol));
+        // Mock existing story in backlog
+        when(storyRepo.findAll()).thenReturn(List.of(new Story(BOARD_ID, "Exist", backlogColumnId)));
 
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
                         .param("name", "Trop")
-                        .param("column", String.valueOf(colId)))
+                        .param("column", "10")) // Column param is ignored, story goes to backlog
+                        .andDo(print())                      
                 .andExpect(status().isOk())
                 .andExpect(model().attributeExists("error"));
 

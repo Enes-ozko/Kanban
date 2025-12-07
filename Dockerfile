@@ -1,15 +1,30 @@
-FROM maven:3-jdk-8-alpine as builder
 
-WORKDIR /usr/src/app
+FROM maven:3.9.6-eclipse-temurin-21 AS build
 
-COPY . /usr/src/app
-RUN mvn package
+WORKDIR /app
 
-FROM openjdk:8-jre-alpine
+# Copy project (multi-module)
+COPY pom.xml .
+COPY projest-model ./projest-model
+COPY projest-repo-mem ./projest-repo-mem
+COPY projest-app ./projest-app
 
-COPY --from=builder /usr/src/app/target/*.jar /app.jar
+# Download dependencies (caching)
+RUN mvn -q -e -B dependency:go-offline
 
-EXPOSE 8080
+# Build project
+RUN mvn -q -e -B -DskipTests clean package
 
-ENTRYPOINT ["java"]
-CMD ["-jar", "/app.jar"]
+
+FROM eclipse-temurin:21-jre
+
+WORKDIR /app
+
+# Copy final JAR
+COPY --from=build /app/projest-app/target/*.jar app.jar
+
+# Expose the port your Spring Boot app uses
+EXPOSE 9091
+
+# Default command (no override of port)
+ENTRYPOINT ["java", "-jar", "app.jar"]

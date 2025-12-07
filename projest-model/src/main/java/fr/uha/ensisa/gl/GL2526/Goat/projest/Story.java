@@ -7,6 +7,7 @@ public class Story {
     private long boardId;
     private String name;
     private long columnId;
+    private int position;
 
     public Story() {
         this.id = nextId++;
@@ -25,6 +26,12 @@ public class Story {
     public Story(long boardId, String name, long columnId) {
         this(boardId, name);
         this.columnId = columnId;
+        this.position = 0;
+    }
+
+    public Story(long boardId, String name, long columnId, int position) {
+        this(boardId, name, columnId);
+        this.position = position;
     }
 
     public long getId() {
@@ -61,6 +68,14 @@ public class Story {
 
     public String getTitle() {
         return this.name;
+    }
+
+    public int getPosition() {
+        return position;
+    }
+
+    public void setPosition(int position) {
+        this.position = position;
     }
     
 }

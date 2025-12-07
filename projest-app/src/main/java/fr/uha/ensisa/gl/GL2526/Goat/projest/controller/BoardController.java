@@ -71,6 +71,7 @@ public class BoardController {
                 .collect(Collectors.toMap(column -> column,
                         column -> stories.stream()
                                 .filter(story -> story.getColumnId() == column.getId())
+                                .sorted((s1, s2) -> Integer.compare(s1.getPosition(), s2.getPosition()))
                                 .collect(Collectors.toList()),
                         (a, b) -> a,
                         LinkedHashMap::new));

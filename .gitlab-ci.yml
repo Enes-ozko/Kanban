@@ -5,17 +5,18 @@ before_script:
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
     <mirrors>
-    <mirror>
-    <id>ensisa</id>
-    <name>Nexus ENSISA</name>
-    <url>https://nexus.cluster.ensisa.uha.fr/repository/maven-public/</url>
-    <mirrorOf>*</mirrorOf>
-    </mirror>
+      <mirror>
+        <id>ensisa</id>
+        <name>Nexus ENSISA</name>
+        <url>https://nexus.cluster.ensisa.uha.fr/repository/maven-public/</url>
+        <mirrorOf>*</mirrorOf>
+      </mirror>
     </mirrors>
-    </settings>' > settings.xml
+  </settings>' > settings.xml
 
 variables:
   MAVEN_CLI_OPTS: "--batch-mode -s settings.xml -Dmaven.repo.local=libs"
+  DOCKER_DRIVER: overlay2
 
 cache:
   key: default-cache
@@ -27,12 +28,20 @@ stages:
   - build
   - test
   - integration-test
+  - deploy
+  - run
 
+# ============================
+# 1️⃣ BUILD
+# ============================
 compile:
   stage: build
   script:
     - mvn $MAVEN_CLI_OPTS clean compile
 
+# ============================
+# 2️⃣ UNIT TESTS
+# ============================
 unit-test:
   stage: test
   script:
@@ -44,6 +53,9 @@ unit-test:
     paths:
       - "**/target/site/jacoco/"
 
+# ============================
+# 3️⃣ INTEGRATION TESTS
+# ============================
 integration-test:
   stage: integration-test
   image: maven:3-eclipse-temurin-21-alpine
@@ -52,14 +64,15 @@ integration-test:
       alias: selenium
   script:
     - mvn $MAVEN_CLI_OPTS clean install -DskipTests
-    - ls -R projest-model/target/classes
-    - jar tf projest-model/target/projest-model-1.0-SNAPSHOT.jar
     - mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true
   artifacts:
     reports:
       junit:
         - "**/target/failsafe-reports/TEST-*.xml"
 
+# ============================
+# 4️⃣ STATIC ANALYSIS (OPTIONAL)
+# ============================
 static-analysis:
   stage: test
   script:
@@ -67,3 +80,72 @@ static-analysis:
   artifacts:
     paths:
       - "**/target/spotbugsXml.xml"
+
+# ============================
+# 5️⃣ DOCKER IMAGE FOR RELEASE BRANCHES → STAGING
+# ============================
+docker_release:
+  stage: deploy
+  image: docker:24.0
+  services:
+    - docker:24.0-dind
+  rules:
+    - if: '$CI_COMMIT_REF_NAME =~ /^release\/.*$/'
+  script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME" .
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
+  needs:
+    - integration-test
+
+# ============================
+# 6️⃣ DOCKER IMAGE FOR MASTER → PRODUCTION
+# ============================
+docker_master:
+  stage: deploy
+  image: docker:24.0
+  services:
+    - docker:24.0-dind
+  only:
+    - master
+  script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - docker build -t "$CI_REGISTRY_IMAGE:latest" .
+    - docker push "$CI_REGISTRY_IMAGE:latest"
+  needs:
+    - integration-test
+
+# ============================
+# 7️⃣ AUTO DEPLOY TO STAGING (RELEASE/*)
+# ============================
+deploy_staging:
+  stage: run
+  environment:
+    name: staging
+  rules:
+    - if: '$CI_COMMIT_REF_NAME =~ /^release\/.*$/'
+  before_script:
+    - kubectl config set-cluster ensisa --server="$K8S_API_URL" --insecure-skip-tls-verify=true
+    - kubectl config set-credentials deployer --token="$K8S_DEPLOY_TOKEN"
+    - kubectl config set-context ensisa --cluster=ensisa --namespace=default --user=deployer
+    - kubectl config use-context ensisa
+  script:
+    - kubectl set image deployment/projest-app projest-app="$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
+
+# ============================
+# 8️⃣ MANUAL DEPLOY TO PRODUCTION (MASTER)
+# ============================
+deploy_production:
+  stage: run
+  environment:
+    name: production
+  only:
+    - master
+  when: manual
+  before_script:
+    - kubectl config set-cluster ensisa --server="$K8S_API_URL" --insecure-skip-tls-verify=true
+    - kubectl config set-credentials deployer --token="$K8S_DEPLOY_TOKEN"
+    - kubectl config set-context ensisa --cluster=ensisa --namespace=default --user=deployer
+    - kubectl config use-context ensisa
+  script:
+    - kubectl set image deployment/projest-app projest-app="$CI_REGISTRY_IMAGE:latest"
