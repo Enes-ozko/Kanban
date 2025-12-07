@@ -10,7 +10,6 @@ import org.openqa.selenium.chrome.ChromeOptions;
 import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.*;
-
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class StoryControllerIT {
 
@@ -19,20 +18,17 @@ public class StoryControllerIT {
     private String port;
 
     @BeforeAll
-    public void setupWebDriver() throws java.net.MalformedURLException {
+    public void setupWebDriver() throws Exception {
         host = System.getProperty("host", "localhost");
         port = System.getProperty("servlet.port", "9091");
 
-
         String remoteProperty = System.getProperty("selenium.remote.browser");
-
         System.out.println("DEBUG: selenium.remote.browser = " + remoteProperty);
 
         ChromeOptions options = new ChromeOptions();
         options.addArguments("--remote-allow-origins=*");
-        options.addArguments("--headless"); // Exécuter en mode headless
-        options.addArguments("--no-sandbox"); // Bonnes pratiques pour l'IT
-        options.addArguments("--disable-dev-shm-usage"); // Bonnes pratiques pour l'IT
+        options.addArguments("--no-sandbox");
+        options.addArguments("--disable-dev-shm-usage");
 
         if (remoteProperty != null && "true".equalsIgnoreCase(remoteProperty)) {
             System.out.println("DEBUG: Running in REMOTE mode (GitLab)");
@@ -46,8 +42,7 @@ public class StoryControllerIT {
             driver = new org.openqa.selenium.chrome.ChromeDriver(options);
         }
 
-        // Attente implicite de 10 secondes pour tous les findElement
-        driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(10));
+        driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(5));
     }
     @AfterAll
     public void shutdownWebDriver() {
