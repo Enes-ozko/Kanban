@@ -19,7 +19,7 @@ public class StoryController {
     @Autowired
     private RepoFactory repoFactory;
 
-    // --- CRÉATION (Déjà existant) ---
+    // --- CRÉATION ---
 
     @GetMapping("/new")
     public ModelAndView showCreateForm(@PathVariable("boardId") long boardId) {
@@ -35,7 +35,7 @@ public class StoryController {
     @PostMapping
     public ModelAndView createStory(@PathVariable("boardId") long boardId,
                                     @RequestParam("name") String name,
-                                    @RequestParam(value = "column", required = false) long columnId) {
+                                    @RequestParam(value = "column", required = false) Long columnId) { // CORRIGÉ: Long objet
 
         Board board = repoFactory.getBoardRepo().find(boardId);
         if (board == null) return new ModelAndView("redirect:/boards");
@@ -46,36 +46,30 @@ public class StoryController {
             return mav;
         }
 
-        // Vérification WIP Limit à la création
-        BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(columnId);
+        long finalColumnId = (columnId == null) ? 0L : columnId;
+
+        BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(finalColumnId);
         if (targetColumn != null && targetColumn.getMaxStories() > 0) {
             long currentStoriesCount = repoFactory.getStoryRepo()
-                    .findAll()
-                    .stream()
-                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId)
+                    .findAll().stream()
+                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == finalColumnId)
                     .count();
 
             if (currentStoriesCount >= targetColumn.getMaxStories()) {
                 ModelAndView mav = showCreateForm(boardId);
-                String beautifiedError = String.format(
-                        "⚠️ Impossible d'ajouter la story : la colonne '%s' a atteint sa limite WIP (%d/%d).",
-                        targetColumn.getName(),
-                        currentStoriesCount,
-                        targetColumn.getMaxStories()
-                );
-                mav.addObject("error", beautifiedError);
-                mav.addObject("name", name); // Pour ne pas perdre ce que l'user a tapé
+                mav.addObject("error", "Limite WIP atteinte (" + currentStoriesCount + "/" + targetColumn.getMaxStories() + ")");
+                mav.addObject("name", name);
                 return mav;
             }
         }
 
-        Story story = new Story(boardId, name.trim(), columnId);
+        Story story = new Story(boardId, name.trim(), finalColumnId);
         repoFactory.getStoryRepo().persist(story);
 
         return new ModelAndView("redirect:/boards/" + boardId);
     }
 
-    // --- MODIFICATION (Nouveau code ajouté) ---
+    // --- MODIFICATION ---
 
     @GetMapping("/{storyId}/edit")
     public ModelAndView showEditForm(@PathVariable("boardId") long boardId,
@@ -83,11 +77,8 @@ public class StoryController {
         Board board = repoFactory.getBoardRepo().find(boardId);
         Story story = repoFactory.getStoryRepo().find(storyId);
 
-        if (board == null || story == null) {
-            return new ModelAndView("redirect:/boards/" + boardId);
-        }
+        if (board == null || story == null) return new ModelAndView("redirect:/boards/" + boardId);
 
-        // On réutilise la vue "story-form" qui est maintenant capable de gérer l'édition
         ModelAndView mav = new ModelAndView("story-form");
         mav.addObject("board", board);
         mav.addObject("story", story);
@@ -110,19 +101,17 @@ public class StoryController {
             return mav;
         }
 
-        // Vérification WIP Limit lors de la modification de colonne
         if (columnId != null && columnId != story.getColumnId()) {
             BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(columnId);
             if (targetColumn != null && targetColumn.getMaxStories() > 0) {
+                long targetColIdPrimitive = columnId.longValue();
                 long currentStoriesCount = repoFactory.getStoryRepo().findAll().stream()
-                        .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId)
+                        .filter(s -> s.getBoardId() == boardId && s.getColumnId() == targetColIdPrimitive)
                         .count();
 
                 if (currentStoriesCount >= targetColumn.getMaxStories()) {
                     ModelAndView mav = showEditForm(boardId, storyId);
-                    String errorMsg = String.format("⚠️ La colonne '%s' est pleine (%d/%d).",
-                            targetColumn.getName(), currentStoriesCount, targetColumn.getMaxStories());
-                    mav.addObject("error", errorMsg);
+                    mav.addObject("error", "La colonne est pleine");
                     return mav;
                 }
             }
@@ -131,49 +120,39 @@ public class StoryController {
 
         story.setName(name.trim());
         repoFactory.getStoryRepo().persist(story);
-
         return new ModelAndView("redirect:/boards/" + boardId);
     }
 
-    // --- SUPPRESSION (Nouveau code ajouté) ---
+    // --- SUPPRESSION ---
 
     @PostMapping("/{storyId}/delete")
     public ModelAndView deleteStory(@PathVariable("boardId") long boardId,
                                     @PathVariable("storyId") long storyId) {
-
         repoFactory.getStoryRepo().remove(storyId);
-
         return new ModelAndView("redirect:/boards/" + boardId);
     }
 
-    // --- DÉPLACEMENT (Drag & Drop existant) ---
+    // --- DÉPLACEMENT ---
 
     @PostMapping("/{storyId}/move")
     public ResponseEntity<String> moveStory(@PathVariable("boardId") long boardId,
                                             @PathVariable("storyId") long storyId,
                                             @RequestParam("columnId") long columnId) {
-
         Story story = repoFactory.getStoryRepo().find(storyId);
         BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(columnId);
 
-        if (story == null || targetColumn == null) {
-            return ResponseEntity.notFound().build();
-        }
+        if (story == null || targetColumn == null) return ResponseEntity.notFound().build();
 
-        if (targetColumn.getMaxStories() > 0) {
-            if (story.getColumnId() != columnId) {
-                long count = repoFactory.getStoryRepo().findAll().stream()
-                        .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId)
-                        .count();
-
-                if (count >= targetColumn.getMaxStories()) {
-                    return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Column is full");
-                }
+        if (targetColumn.getMaxStories() > 0 && story.getColumnId() != columnId) {
+            long count = repoFactory.getStoryRepo().findAll().stream()
+                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId)
+                    .count();
+            if (count >= targetColumn.getMaxStories()) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Column is full");
             }
         }
         story.setColumnId(columnId);
         repoFactory.getStoryRepo().persist(story);
-
         return ResponseEntity.ok("Moved");
     }
 }

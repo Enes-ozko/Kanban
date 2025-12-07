@@ -170,6 +170,7 @@ public class BoardColumnControllerTest {
         // Total des appels à persist : 1 (uniquement pour le décalage de col3)
         verify(mockColumnRepo, times(1)).persist(any(BoardColumn.class));
     }
+
     @Test
     @DisplayName("UT_12: La modification doit mettre à jour le nom et maxStories sans changer la position")
     void editColumn_should_update_name_and_maxStories_and_persist() {
@@ -204,5 +205,40 @@ public class BoardColumnControllerTest {
 
         assertEquals("/boards/" + TEST_BOARD_ID, result.getUrl());
         verify(mockColumnRepo, never()).persist(any(BoardColumn.class));
+    }
+    @Test
+    @DisplayName("UT_14: Afficher le formulaire d'édition pour une colonne existante")
+    void showEditForm_should_return_correct_view_and_model_for_existing_column() {
+        final long COLUMN_ID = col1.getId();
+
+        // Simuler l'existence de la colonne
+        when(mockColumnRepo.find(COLUMN_ID)).thenReturn(col1);
+
+        ModelAndView mav = sut.showEditForm(TEST_BOARD_ID, COLUMN_ID);
+
+        // 1. Vérification de la vue
+        assertEquals("column-edit", mav.getViewName(), "La vue retournée doit être 'column-edit'");
+
+        // 2. Vérification des objets dans le modèle
+        assertEquals(TEST_BOARD_ID, mav.getModel().get("boardId"), "Le modèle doit contenir l'ID du board.");
+        assertEquals(col1, mav.getModel().get("column"), "Le modèle doit contenir l'objet BoardColumn à éditer.");
+    }
+
+    @Test
+    @DisplayName("UT_15: Afficher le formulaire d'édition pour une colonne inexistante doit rediriger")
+    void showEditForm_should_redirect_if_column_is_null() {
+        final long NON_EXISTENT_ID = 999L;
+
+        // Simuler que la colonne n'existe pas
+        when(mockColumnRepo.find(NON_EXISTENT_ID)).thenReturn(null);
+
+        ModelAndView mav = sut.showEditForm(TEST_BOARD_ID, NON_EXISTENT_ID);
+
+        // 1. Vérification de la redirection
+        RedirectView redirectView = (RedirectView) mav.getView();
+        assertEquals("/boards/" + TEST_BOARD_ID, redirectView.getUrl(), "Doit rediriger vers la page du board si la colonne n'est pas trouvée.");
+
+        // 2. Assurez-vous qu'aucune autre recherche n'est faite
+        verify(mockColumnRepo, never()).findByBoardId(anyLong());
     }
 }
