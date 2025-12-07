@@ -18,6 +18,9 @@
             --radius-lg: 18px;
             --radius-md: 11px;
             --shadow-soft: 0 22px 55px rgba(15, 23, 42, 0.9);
+
+            /* Variable pour la couleur danger/rouge */
+            --danger-color: #ef4444;
         }
 
         *,
@@ -206,13 +209,32 @@
             rgba(15, 23, 42, 0.98));
             border: 1px solid rgba(148, 163, 184, 0.45);
             padding: 9px 9px 12px;
+            cursor: grab; /* Ajout pour indiquer que la colonne est déplaçable */
         }
+
+        /* Styles pour le drag & drop des colonnes */
+        .column.dragging {
+            opacity: 0.45;
+            border-style: dashed;
+        }
+
+        .column.drag-over-column {
+            border: 2px dashed rgba(129, 140, 248, 0.95);
+            background: rgba(15, 23, 42, 0.7);
+        }
+        /* Fin du nouveau CSS */
 
         .column-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 8px;
+        }
+
+        .column-title-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
 
         .column-title {
@@ -226,6 +248,26 @@
         .column-count {
             font-size: 11px;
             color: var(--text-soft);
+        }
+
+        .btn-delete-column {
+            font-size: 13px; /* Réduit un peu la taille pour l'alignement */
+            font-weight: 600;
+            color: var(--text-main);
+            background: rgba(239, 68, 68, 0.2); /* Rouge semi-transparent */
+            border: 1px solid rgba(239, 68, 68, 0.5);
+            padding: 2px 7px;
+            border-radius: 999px;
+            margin-left: 8px;
+            line-height: 1.2;
+            cursor: pointer;
+            transition: background 0.1s ease, border-color 0.1s ease;
+        }
+
+        .btn-delete-column:hover {
+            background: rgba(239, 68, 68, 0.8); /* Rouge plus opaque au survol */
+            border-color: var(--danger-color);
+            color: #fff;
         }
 
         .story-list {
@@ -268,10 +310,10 @@
         .toast-notification {
             visibility: hidden;
             min-width: 300px;
-            background: rgba(127, 29, 29, 0.9); /* Fond rouge sombre semi-transparent */
+            background: rgba(127, 29, 29, 0.9);
             color: #fecaca;
             text-align: center;
-            border-radius: 50px; /* Bords très ronds */
+            border-radius: 50px;
             padding: 16px;
             position: fixed;
             z-index: 1000;
@@ -290,7 +332,7 @@
         .toast-notification.show {
             visibility: visible;
             opacity: 1;
-            bottom: 50px; /* Petite animation de montée */
+            bottom: 50px;
         }
     </style>
 </head>
@@ -329,21 +371,43 @@
 
     <section class="board-shell">
         <div class="board-description-row">
-            <span>Drag stories between columns to update their status.</span>
+            <span>Drag stories between columns to update their status. Drag columns to reorder them.</span>
         </div>
 
         <div class="columns">
             <div class="column"
+                 draggable="true"
                  th:each="entry : ${columnEntries}"
-                 th:with="column=${entry.key}, stories=${entry.value}">
+                 th:with="column=${entry.key}, stories=${entry.value}"
+                 th:attr="data-column-id=${column.id}, data-column-pos=${column.position}">
                 <div class="column-header">
-                    <div class="column-title" th:text="${column.name}">Column</div>
-                    <div class="column-count">
-                        <span th:text="${#lists.size(stories)}">0</span>
 
-                        <span th:if="${column.maxStories > 0}" th:text="' / ' + ${column.maxStories}"></span>
+                    <div class="column-title-container">
+                        <div class="column-title" th:text="${column.name}">Column</div>
 
-                        <span> stories</span>
+                        <div class="column-count">
+                            <span th:text="${#lists.size(stories)}">0</span>
+                            <span th:if="${column.maxStories > 0}" th:text="' / ' + ${column.maxStories}"></span>
+                            <span> stories</span>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 4px;">
+
+                        <a th:href="@{'/boards/' + ${board.id} + '/columns/edit/' + ${column.id}}"
+                           class="btn-ghost"
+                           style="padding: 2px 7px; font-size: 13px; text-decoration: none;">
+                            Edit
+                        </a>
+
+                        <form th:action="@{'/boards/' + ${board.id} + '/columns/' + ${column.id} + '/delete'}" method="post">
+                            <button type="submit"
+                                    class="btn-delete-column"
+                                    title="Supprimer la colonne"
+                                    onclick="if(!confirm('Are you sure you want to delete the column ?')) return false;">
+                                DELETE
+                            </button>
+                        </form>
                     </div>
                 </div>
 
@@ -362,8 +426,15 @@
 </div>
 <script>
     document.addEventListener('DOMContentLoaded', () => {
-        let draggedId = null;
+        let draggedColumnId = null;
+        let draggedStoryId = null;
         const boardId = document.body.dataset.boardId;
+        const columnsContainer = document.querySelector('.columns');
+
+        // --- NOUVEAU : Récupération du toast pour le ciblage unique ---
+        const errorToast = document.getElementById("errorToast");
+        // --- FIN NOUVEAU ---
+
         const updateColumnCounts = () => {
             document.querySelectorAll('.column').forEach(column => {
                 const list = column.querySelector('.story-list');
@@ -389,12 +460,124 @@
             });
         };
 
+        const showToast = (message) => {
+            errorToast.innerText = message;
+            errorToast.className = "toast-notification show";
+            setTimeout(function(){
+                errorToast.className = errorToast.className.replace("show", "");
+            }, 3000);
+        };
+
+
+
+        const columns = document.querySelectorAll('.column');
+
+        columns.forEach(column => {
+            // Dragstart: Début du glisser de colonne
+            column.addEventListener('dragstart', event => {
+                if (event.target.closest('.story-card')) {
+                    event.dataTransfer.effectAllowed = 'none';
+                    return;
+                }
+                draggedColumnId = column.dataset.columnId;
+                column.classList.add('dragging');
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', draggedColumnId);
+            });
+
+            // Dragend: Fin du glisser de colonne
+            column.addEventListener('dragend', () => {
+                column.classList.remove('dragging');
+                columns.forEach(c => c.classList.remove('drag-over-column'));
+            });
+
+            // Dragenter & Dragleave pour l'effet visuel
+            column.addEventListener('dragenter', event => {
+                event.preventDefault();
+                if (column.dataset.columnId !== draggedColumnId) {
+                    column.classList.add('drag-over-column');
+                }
+            });
+
+            column.addEventListener('dragleave', () => {
+                column.classList.remove('drag-over-column');
+            });
+        });
+
+        // Drop handler sur le conteneur principal des colonnes
+        columnsContainer.addEventListener('dragover', event => {
+            event.preventDefault();
+        });
+
+        columnsContainer.addEventListener('drop', event => {
+            if (event.target.closest('.story-list')) {
+                return;
+            }
+
+            event.preventDefault();
+
+            const targetColumnElement = event.target.closest('.column');
+            if (!draggedColumnId || !targetColumnElement) {
+                return;
+            }
+
+            const draggedColumnElement = document.querySelector(`[data-column-id="${draggedColumnId}"]`);
+            if (draggedColumnElement === targetColumnElement) {
+                draggedColumnId = null;
+                return;
+            }
+
+            const targetPosition = parseInt(targetColumnElement.dataset.columnPos);
+
+            let newPosition = targetPosition;
+
+            const rect = targetColumnElement.getBoundingClientRect();
+            const mouseX = event.clientX;
+
+            if (mouseX < rect.left + rect.width / 2) {
+                columnsContainer.insertBefore(draggedColumnElement, targetColumnElement);
+            } else {
+                columnsContainer.insertBefore(draggedColumnElement, targetColumnElement.nextSibling);
+                newPosition = targetPosition + 1;
+
+                const totalColumns = columnsContainer.querySelectorAll('.column').length;
+                newPosition = Math.min(newPosition, totalColumns);
+            }
+
+            let currentPos = 1;
+            columnsContainer.querySelectorAll('.column').forEach(col => {
+                 col.dataset.columnPos = currentPos;
+                 currentPos++;
+            });
+
+            fetch(`/boards/${boardId}/columns/${draggedColumnId}/move`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                },
+                body: new URLSearchParams({
+                    newPosition: newPosition
+                })
+            }).then(response => {
+                if (!response.ok) {
+                    showToast("⚠️ Server error while moving the column");
+                    setTimeout(() => { location.reload(); }, 1500);
+                } else {
+                    location.reload();
+                }
+            }).catch(error => console.error('Failed to move column', error));
+
+            draggedColumnId = null;
+        });
+
+
         const cards = document.querySelectorAll('.story-card');
         cards.forEach(card => {
             card.addEventListener('dragstart', event => {
-                draggedId = card.dataset.storyId;
+                draggedStoryId = card.dataset.storyId;
                 card.classList.add('dragging');
                 event.dataTransfer.effectAllowed = 'move';
+                event.stopPropagation();
             });
             card.addEventListener('dragend', () => {
                 card.classList.remove('dragging');
@@ -413,20 +596,18 @@
             list.addEventListener('drop', event => {
                 event.preventDefault();
                 list.classList.remove('drag-over');
-                if (!draggedId) {
+                if (!draggedStoryId) {
                     return;
                 }
                 const maxStories = parseInt(list.dataset.maxStories || 0);
                 const currentStories = list.querySelectorAll('.story-card').length;
-                const card = document.querySelector(`[data-story-id="${draggedId}"]`);
+                const card = document.querySelector(`[data-story-id="${draggedStoryId}"]`);
                 const oldList = card.parentElement;
+
+                // Vérification WIP Limit (CORRECTION APPLIQUÉE ICI)
                 if (list !== oldList && maxStories > 0 && currentStories >= maxStories) {
-                    const toast = document.getElementById("errorToast");
-                    toast.innerText = "⚠️ Impossible : la colonne a atteint sa limite (" + currentStories + "/" + maxStories + ")";
-                    toast.className = "toast-notification show";
-                    setTimeout(function(){
-                        toast.className = toast.className.replace("show", "");
-                    }, 3000);
+                    showToast("⚠️ Impossible: the column has reached its limit (" + currentStories + "/" + maxStories + ")");
+                    draggedStoryId = null;
                     return;
                 }
 
@@ -436,7 +617,9 @@
                     updateColumnCounts();
 
                     const columnId = list.dataset.columnId;
-                    fetch(`/boards/${boardId}/stories/${draggedId}/move`, {
+                    const storyId = draggedStoryId;
+
+                    fetch(`/boards/${boardId}/stories/${storyId}/move`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/x-www-form-urlencoded'
@@ -444,15 +627,12 @@
                         body: new URLSearchParams({columnId})
                     }).then(response => {
                         if (!response.ok) {
-                            // Si erreur serveur, on remet le toast d'erreur
-                            const toast = document.getElementById("errorToast");
-                            toast.innerText = "⚠️ Erreur serveur lors du déplacement";
-                            toast.className = "toast-notification show";
+                            showToast("⚠️ Server error while moving the story");
                             setTimeout(() => { location.reload(); }, 1500);
                         }
                     }).catch(error => console.error('Failed to update story column', error));
                 }
-                draggedId = null;
+                draggedStoryId = null;
             });
         });
 
