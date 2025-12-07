@@ -66,7 +66,39 @@
                     <parameters>true</parameters>
                 </configuration>
             </plugin>
+            <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <version>1.16.1</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-junit5-plugin</artifactId>
+                        <version>1.2.1</version>
+                    </dependency>
+                </dependencies>
 
+                <configuration>
+                    <targetTests>
+                        <param>*Test</param>
+                    </targetTests>
+                    <targetClasses>
+                        <param>fr.uha.ensisa.gl.*</param>
+                    </targetClasses>
+                    <outputFormats>
+                        <outputFormat>HTML</outputFormat>
+                    </outputFormats>
+                </configuration>
+
+                <executions>
+                    <execution>
+                        <id>pitest-mutation-coverage</id>
+                        <phase>test</phase> <goals>
+                        <goal>mutationCoverage</goal>
+                    </goals>
+                    </execution>
+                </executions>
+            </plugin>
 
 
             <plugin>
