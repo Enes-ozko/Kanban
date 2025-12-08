@@ -20,7 +20,16 @@
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
+<<<<<<< HEAD
             <artifactId>junit-jupiter</artifactId>
+=======
+            <artifactId>junit-jupiter-engine</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+>>>>>>> 0ed88317ccb8832f54438c46d995d4bbd2e33744
             <scope>test</scope>
         </dependency>
     </dependencies>

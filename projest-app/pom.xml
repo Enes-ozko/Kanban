@@ -6,7 +6,11 @@
 
     <parent>
         <groupId>fr.uha.ensisa.gl.GL2526.Goat</groupId>
+<<<<<<< HEAD
         <artifactId>gl2526-goat</artifactId>
+=======
+        <artifactId>projest-gl</artifactId>
+>>>>>>> 0ed88317ccb8832f54438c46d995d4bbd2e33744
         <version>1.0-SNAPSHOT</version>
         <relativePath>..</relativePath>
     </parent>
@@ -26,15 +30,45 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
+<<<<<<< HEAD
+=======
+            <artifactId>spring-boot-starter-thymeleaf</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+>>>>>>> 0ed88317ccb8832f54438c46d995d4bbd2e33744
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
 
         <dependency>
+<<<<<<< HEAD
+=======
+            <groupId>org.seleniumhq.selenium</groupId>
+            <artifactId>selenium-java</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>io.github.bonigarcia</groupId>
+            <artifactId>webdrivermanager</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+>>>>>>> 0ed88317ccb8832f54438c46d995d4bbd2e33744
             <groupId>fr.uha.ensisa.gl.GL2526.Goat</groupId>
             <artifactId>projest-repo-mem</artifactId>
             <version>${project.version}</version>
         </dependency>
+<<<<<<< HEAD
+=======
+        <dependency>
+            <groupId>fr.uha.ensisa.gl.GL2526.Goat</groupId>
+            <artifactId>projest-model</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+>>>>>>> 0ed88317ccb8832f54438c46d995d4bbd2e33744
     </dependencies>
 
     <build>
@@ -42,10 +76,38 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+<<<<<<< HEAD
+=======
+                <version>${spring-boot.version}</version>
+                <executions>
+                    <execution>
+                        <id>repackage</id>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>pre-integration-test</id>
+                        <goals>
+                            <goal>start</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>post-integration-test</id>
+                        <goals>
+                            <goal>stop</goal>
+                        </goals>
+                    </execution>
+                </executions>
+>>>>>>> 0ed88317ccb8832f54438c46d995d4bbd2e33744
             </plugin>
         </plugins>
     </build>
 
+<<<<<<< HEAD
 </project>
 
 
+=======
+</project>
+>>>>>>> 0ed88317ccb8832f54438c46d995d4bbd2e33744

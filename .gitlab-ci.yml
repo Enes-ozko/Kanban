@@ -1,49 +1,69 @@
-# This file is a template, and might need editing before it works on your project.
-# To contribute improvements to CI/CD templates, please follow the Development guide at:
-# https://docs.gitlab.com/ee/development/cicd/templates.html
-# This specific template is located at:
-# https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/gitlab/ci/templates/Getting-Started.gitlab-ci.yml
+image: maven:3-eclipse-temurin-21-alpine
 
-# This is a sample GitLab CI/CD configuration file that should run without any modifications.
-# It demonstrates a basic 3 stage CI/CD pipeline. Instead of real tests or scripts,
-# it uses echo commands to simulate the pipeline execution.
-#
-# A pipeline is composed of independent jobs that run scripts, grouped into stages.
-# Stages run in sequential order, but jobs within stages run in parallel.
-#
-# For more information, see: https://docs.gitlab.com/ee/ci/yaml/index.html#stages
+before_script:
+  - echo '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
+    <mirrors>
+    <mirror>
+    <id>ensisa</id>
+    <name>Nexus ENSISA</name>
+    <url>https://nexus.cluster.ensisa.uha.fr/repository/maven-public/</url>
+    <mirrorOf>*</mirrorOf>
+    </mirror>
+    </mirrors>
+    </settings>' > settings.xml
 
-stages:          # List of stages for jobs, and their order of execution
+variables:
+  MAVEN_CLI_OPTS: "--batch-mode -s settings.xml -Dmaven.repo.local=libs"
+
+cache:
+  key: default-cache
+  paths:
+    - libs
+    - "**/target"
+
+stages:
   - build
   - test
-  - deploy
+  - integration-test
 
-include:
-  - template: Security/Dependency-Scanning.gitlab-ci.yml
-
-build-job:       # This job runs in the build stage, which runs first.
+compile:
   stage: build
   script:
-    - echo "Compiling the code..."
-    - echo "Compile complete."
+    - mvn $MAVEN_CLI_OPTS clean compile
 
-unit-test-job:   # This job runs in the test stage.
-  stage: test    # It only starts when the job in the build stage completes successfully.
+unit-test:
+  stage: test
   script:
-    - echo "Running unit tests... This will take about 60 seconds."
-    - sleep 60
-    - echo "Code coverage is 90%"
+    - mvn $MAVEN_CLI_OPTS test
+  artifacts:
+    reports:
+      junit:
+        - "**/target/surefire-reports/TEST-*.xml"
+    paths:
+      - "**/target/site/jacoco/"
 
-lint-test-job:   # This job also runs in the test stage.
-  stage: test    # It can run at the same time as unit-test-job (in parallel).
+integration-test:
+  stage: integration-test
+  image: maven:3-eclipse-temurin-21-alpine
+  services:
+    - name: selenium/standalone-chrome
+      alias: selenium
   script:
-    - echo "Linting code... This will take about 10 seconds."
-    - sleep 10
-    - echo "No lint issues found."
+    - mvn $MAVEN_CLI_OPTS clean install -DskipTests
+    - ls -R projest-model/target/classes
+    - jar tf projest-model/target/projest-model-1.0-SNAPSHOT.jar
+    - mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true
+  artifacts:
+    reports:
+      junit:
+        - "**/target/failsafe-reports/TEST-*.xml"
 
-deploy-job:      # This job runs in the deploy stage.
-  environment: production 
-  stage: deploy  # It only runs when *both* jobs in the test stage complete successfully.
+static-analysis:
+  stage: test
   script:
-    - echo "Deploying application..."
-    - echo "Application successfully deployed."
+    - mvn $MAVEN_CLI_OPTS spotbugs:spotbugs
+  artifacts:
+    paths:
+      - "**/target/spotbugsXml.xml"
