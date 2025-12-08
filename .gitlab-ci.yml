@@ -6,6 +6,7 @@ before_script:
 
 variables:
   MAVEN_CLI_OPTS: "--batch-mode -s settings.xml -Dmaven.repo.local=libs"
+  DOCKER_DRIVER: overlay2
 
 cache:
   key: default-cache
@@ -58,62 +59,47 @@ integration-test:
     reports:
       junit:
         - "**/target/failsafe-reports/TEST-*.xml"
-    # IMPORTANTE MODIFICATION : On sauvegarde le binaire pour le stage suivant
-    paths:
-      - "**/target/*.jar"
-      - "**/target/*.war"
-    expire_in: 1 hour
 
 
 static-analysis:
   stage: test
   script:
-    - mvn $MAVEN_CLI_OPTS install -DskipTests -Djacoco.skip=true spotbugs:spotbugs
+    - mvn $MAVEN_CLI_OPTS spotbugs:spotbugs
   artifacts:
     paths:
       - "**/target/spotbugsXml.xml"
 
-# ============================
-# 4️⃣ DEPLOY (DOCKER via KANIKO)
-# ============================
-deploy-docker:
+
+docker_release:
   stage: deploy
-  image:
-    name: gcr.io/kaniko-project/executor:debug
-    entrypoint: [""]
+  image: docker:24.0
+  services:
+    - docker:24.0-dind
   rules:
-    # Exécuter uniquement sur master ou les branches release
-    - if: '$CI_COMMIT_REF_NAME == "master"'
     - if: '$CI_COMMIT_REF_NAME =~ /^release\/.*$/'
   script:
-    # On cherche le fichier WAR ou JAR généré précédemment
-    - WARFILE=$(find . \( -name '*.war' -o -name '*.jar' \) -path '*/target/*' -type f | head -n 1)
-    - echo "Artefact trouvé : $WARFILE"
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME" .
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
+  needs:
+    - integration-test
 
-    # Configuration de l'authentification Docker pour Kaniko
-    - mkdir -p /kaniko/.docker
-    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
 
-    # Création dynamique du Dockerfile
-    # Note : Si c'est un WAR, on utilise Jetty. Si c'est un JAR (Spring Boot), on utilise OpenJDK.
-    - |
-      if [[ "$WARFILE" == *.war ]]; then
-        echo "FROM jetty:11.0-jre17" > Dockerfile
-        echo "EXPOSE 8080" >> Dockerfile
-        echo "ADD $WARFILE \${JETTY_BASE}/webapps/app.war" >> Dockerfile
-      else
-        echo "FROM eclipse-temurin:21-jre" > Dockerfile
-        echo "EXPOSE 9091" >> Dockerfile
-        echo "ADD $WARFILE app.jar" >> Dockerfile
-        echo "ENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]" >> Dockerfile
-      fi
+docker_master:
+  stage: deploy
+  image: docker:24.0
+  services:
+    - docker:24.0-dind
+  only:
+    - master
+  script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - docker build -t "$CI_REGISTRY_IMAGE:latest" .
+    - docker push "$CI_REGISTRY_IMAGE:latest"
+  needs:
+    - integration-test
 
-    # Construction et Push de l'image
-    - /kaniko/executor --cleanup --registry-mirror docker.cluster.ensisa.uha.fr --context $CI_PROJECT_DIR --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
 
-# ============================
-# 5️⃣ RUN (KUBERNETES)
-# ============================
 deploy_staging:
   stage: run
   environment:
@@ -142,5 +128,4 @@ deploy_production:
     - kubectl config set-context ensisa --cluster=ensisa --namespace=default --user=deployer
     - kubectl config use-context ensisa
   script:
-    # Attention : Sur master, l'image sera taguée "master" par Kaniko avec la config ci-dessus
-    - kubectl set image deployment/projest-app projest-app="$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
+    - kubectl set image deployment/projest-app projest-app="$CI_REGISTRY_IMAGE:latest"
