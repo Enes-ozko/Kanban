@@ -88,16 +88,17 @@ deploy-docker:
     - if: '$CI_COMMIT_REF_NAME == "master"'
     - if: '$CI_COMMIT_REF_NAME =~ /^release\/.*$/'
   script:
-    # CORRECTION : On entoure la commande de quotes simples '...' pour éviter l'erreur de parsing YAML
-    - 'WARFILE=$(find . \( -name "*.war" -o -name "*.jar" \) -path "*/target/*" -type f | head -n 1)'
-    - echo "Artefact trouvé : $WARFILE"
-
-    - mkdir -p /kaniko/.docker
-    # On protège aussi cette ligne JSON avec des quotes simples
-    - 'echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json'
-
-    # Attention à l'indentation ici : tout le texte doit être aligné SOUS le "if"
     - |
+      # 1. Trouver l'artefact (WAR ou JAR)
+      WARFILE=$(find . \( -name "*.war" -o -name "*.jar" \) -path "*/target/*" -type f | head -n 1)
+      echo "Artefact trouvé : $WARFILE"
+
+      # 2. Configurer l'authentification Kaniko
+      # Note : On utilise des doubles quotes ici pour que les variables $CI_... soient bien remplacées par le shell
+      mkdir -p /kaniko/.docker
+      echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
+
+      # 3. Créer le Dockerfile dynamiquement
       if [[ "$WARFILE" == *.war ]]; then
         echo "FROM jetty:11.0-jre17" > Dockerfile
         echo "EXPOSE 8080" >> Dockerfile
@@ -108,7 +109,9 @@ deploy-docker:
         echo "ADD $WARFILE app.jar" >> Dockerfile
         echo "ENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]" >> Dockerfile
       fi
-    - /kaniko/executor --cleanup --registry-mirror docker.cluster.ensisa.uha.fr --context $CI_PROJECT_DIR --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
+
+      # 4. Construire et Pousser l'image
+      /kaniko/executor --cleanup --registry-mirror docker.cluster.ensisa.uha.fr --context $CI_PROJECT_DIR --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
 # ============================
 # 5️⃣ RUN (KUBERNETES)
 # ============================
