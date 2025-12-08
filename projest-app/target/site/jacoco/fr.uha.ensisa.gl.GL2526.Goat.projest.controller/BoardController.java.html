@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BoardController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">projest-app</a> &gt; <a href="index.source.html" class="el_package">fr.uha.ensisa.gl.GL2526.Goat.projest.controller</a> &gt; <span class="el_source">BoardController.java</span></div><h1>BoardController.java</h1><pre class="source lang-java linenums">package fr.uha.ensisa.gl.GL2526.Goat.projest.controller;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.ModelAndView;
+
+import fr.uha.ensisa.gl.GL2526.Goat.projest.Board;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.Story;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumn;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
+
+@Controller
+@RequestMapping(&quot;/boards&quot;)
+<span class="fc" id="L25">public class BoardController {</span>
+
+    @Autowired
+    private RepoFactory repoFactory;
+
+    @GetMapping
+    public ModelAndView list() {
+<span class="fc" id="L32">        ModelAndView modelAndView = new ModelAndView(&quot;boards&quot;);</span>
+<span class="fc" id="L33">        modelAndView.addObject(&quot;boards&quot;, repoFactory.getBoardRepo()</span>
+<span class="fc" id="L34">                .findAll()</span>
+<span class="fc" id="L35">                .stream()</span>
+<span class="fc" id="L36">                .collect(Collectors.toList()));</span>
+<span class="fc" id="L37">        return modelAndView;</span>
+    }
+
+    @PostMapping
+    public String create(@RequestParam(&quot;name&quot;) String name,
+                         @RequestParam(value = &quot;description&quot;, required = false) String description) {
+
+<span class="pc bpc" id="L44" title="1 of 4 branches missed.">        if (name == null || name.isBlank()) {</span>
+<span class="fc" id="L45">            return &quot;redirect:/boards&quot;;</span>
+        }
+
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        Board board = new Board(name.trim(), description == null ? null : description.trim());</span>
+<span class="fc" id="L49">        repoFactory.getBoardRepo().persist(board);</span>
+
+<span class="fc" id="L51">        createDefaultColumnsIfEmpty(board.getId());</span>
+
+<span class="fc" id="L53">        return &quot;redirect:/boards&quot;;</span>
+    }
+
+    @GetMapping(&quot;/{id}&quot;)
+    public ModelAndView view(@PathVariable(&quot;id&quot;) long id) {
+<span class="fc" id="L58">        Board board = repoFactory.getBoardRepo().find(id);</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        if (board == null) {</span>
+<span class="fc" id="L60">            return new ModelAndView(&quot;redirect:/boards&quot;);</span>
+        }
+
+<span class="fc" id="L63">        List&lt;BoardColumn&gt; dynamicColumns = createDefaultColumnsIfEmpty(id);</span>
+
+<span class="fc" id="L65">        List&lt;Story&gt; stories = repoFactory.getStoryRepo()</span>
+<span class="fc" id="L66">                .findByBoard(id)</span>
+<span class="fc" id="L67">                .stream()</span>
+<span class="fc" id="L68">                .collect(Collectors.toList());</span>
+
+<span class="fc" id="L70">        Map&lt;BoardColumn, List&lt;Story&gt;&gt; storiesByColumn = dynamicColumns.stream()</span>
+<span class="fc" id="L71">                .collect(Collectors.toMap(column -&gt; column,</span>
+<span class="fc" id="L72">                        column -&gt; stories.stream()</span>
+<span class="pc bnc" id="L73" title="All 2 branches missed.">                                .filter(story -&gt; story.getColumnId() == column.getId())</span>
+<span class="pc" id="L74">                                .sorted((s1, s2) -&gt; Integer.compare(s1.getPosition(), s2.getPosition()))</span>
+<span class="fc" id="L75">                                .collect(Collectors.toList()),</span>
+<span class="nc" id="L76">                        (a, b) -&gt; a,</span>
+                        LinkedHashMap::new));
+
+<span class="fc" id="L79">        ModelAndView modelAndView = new ModelAndView(&quot;board&quot;);</span>
+<span class="fc" id="L80">        modelAndView.addObject(&quot;board&quot;, board);</span>
+<span class="fc" id="L81">        modelAndView.addObject(&quot;columnEntries&quot;, storiesByColumn.entrySet());</span>
+<span class="fc" id="L82">        modelAndView.addObject(&quot;allBoardColumns&quot;, dynamicColumns);</span>
+
+<span class="fc" id="L84">        return modelAndView;</span>
+    }
+
+    private List&lt;BoardColumn&gt; createDefaultColumnsIfEmpty(long boardId) {
+<span class="fc" id="L88">        List&lt;BoardColumn&gt; columns = (List&lt;BoardColumn&gt;) repoFactory.getBoardColumnRepo().findByBoardId(boardId);</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (!columns.isEmpty()) return columns;</span>
+
+<span class="fc" id="L91">        int position = 1;</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        for (StoryColumn staticColumn : StoryColumn.values()) {</span>
+<span class="fc" id="L93">            BoardColumn column = new BoardColumn(boardId, staticColumn.getDisplayName(), position++, 0);</span>
+<span class="fc" id="L94">            repoFactory.getBoardColumnRepo().persist(column);</span>
+        }
+<span class="fc" id="L96">        return (List&lt;BoardColumn&gt;) repoFactory.getBoardColumnRepo().findByBoardId(boardId);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

@@ -2,16 +2,19 @@ package fr.uha.ensisa.gl.GL2526.Goat.projest.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.GetMapping; // NOUVEAU
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.servlet.ModelAndView; // NOUVEAU
+import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.view.RedirectView;
 
-import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn; // NOUVEAU
+import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
+
+import java.util.Collection;
+import java.util.Comparator;
 
 @Controller
 @RequestMapping("/boards/{boardId}/columns")
@@ -27,25 +30,174 @@ public class BoardColumnController {
         return mav;
     }
 
+    // Méthode CREATE (conserve ta logique d'ajout en avant-dernière position)
     @PostMapping
     public RedirectView create(
             @PathVariable("boardId") long boardId,
-            @RequestParam("name") String name) {
+            @RequestParam("name") String name,
+            @RequestParam(value = "maxStories", defaultValue = "0") int maxStories) {
 
         if (name == null || name.isBlank()) {
             return new RedirectView("/boards/" + boardId);
         }
 
-        long lastPosition = repoFactory.getBoardColumnRepo()
-                .findByBoardId(boardId)
-                .stream()
-                .mapToLong(BoardColumn::getPosition)
-                .max()
-                .orElse(0);
+        Collection<BoardColumn> existingColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
 
-        BoardColumn newColumn = new BoardColumn(boardId, name.trim(), (int) (lastPosition + 1));
+        // Trouver la colonne avec la position maximale (la dernière colonne)
+        BoardColumn lastColumn = existingColumns.stream()
+                .max(Comparator.comparingInt(BoardColumn::getPosition))
+                .orElse(null);
+
+        int newPosition;
+
+        if (lastColumn != null) {
+
+            newPosition = lastColumn.getPosition();
+
+
+            lastColumn.setPosition(lastColumn.getPosition() + 1);
+            repoFactory.getBoardColumnRepo().persist(lastColumn);
+        } else {
+
+            newPosition = 1;
+        }
+
+        BoardColumn newColumn = new BoardColumn(boardId, name.trim(), newPosition, maxStories);
         repoFactory.getBoardColumnRepo().persist(newColumn);
 
         return new RedirectView("/boards/" + boardId);
+    }
+
+    @PostMapping("/{columnId}/move")
+    public RedirectView moveColumn(
+            @PathVariable("boardId") long boardId,
+            @PathVariable("columnId") long columnId,
+            @RequestParam("newPosition") int newPosition) {
+
+        BoardColumn columnToMove = repoFactory.getBoardColumnRepo().find(columnId);
+
+
+        if (columnToMove == null || columnToMove.getBoardId() != boardId) {
+            return new RedirectView("/boards/" + boardId);
+        }
+
+        int oldPosition = columnToMove.getPosition();
+
+
+        if (oldPosition == newPosition) {
+            return new RedirectView("/boards/" + boardId);
+        }
+
+
+        Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
+
+        int maxPosition = allColumns.size();
+
+
+        int finalNewPosition = Math.max(1, Math.min(newPosition, maxPosition));
+
+
+        if (finalNewPosition < oldPosition) {
+
+            allColumns.stream()
+                    .filter(col -> col.getPosition() >= finalNewPosition && col.getPosition() < oldPosition)
+                    .forEach(col -> {
+                        col.setPosition(col.getPosition() + 1);
+                        repoFactory.getBoardColumnRepo().persist(col);
+                    });
+        } else {
+
+            allColumns.stream()
+                    .filter(col -> col.getPosition() > oldPosition && col.getPosition() <= finalNewPosition)
+                    .forEach(col -> {
+                        col.setPosition(col.getPosition() - 1);
+                        repoFactory.getBoardColumnRepo().persist(col);
+                    });
+        }
+
+
+        columnToMove.setPosition(finalNewPosition);
+        repoFactory.getBoardColumnRepo().persist(columnToMove);
+
+        return new RedirectView("/boards/" + boardId);
+    }
+
+
+    @PostMapping("/{columnId}/delete")
+    public RedirectView deleteColumn(
+            @PathVariable("boardId") long boardId,
+            @PathVariable("columnId") long columnId) {
+
+        BoardColumn columnToDelete = repoFactory.getBoardColumnRepo().find(columnId);
+
+
+        if (columnToDelete == null || columnToDelete.getBoardId() != boardId) {
+            return new RedirectView("/boards/" + boardId);
+        }
+
+        int deletedPosition = columnToDelete.getPosition();
+
+
+        repoFactory.getBoardColumnRepo().remove(columnId);
+
+
+        Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
+
+        allColumns.stream()
+
+                .filter(col -> col.getPosition() > deletedPosition)
+                .forEach(col -> {
+                    col.setPosition(col.getPosition() - 1);
+
+                    repoFactory.getBoardColumnRepo().persist(col);
+                });
+
+        return new RedirectView("/boards/" + boardId);
+    }
+    @PostMapping("/{columnId}/edit")
+    public RedirectView editColumn(
+            @PathVariable("boardId") long boardId,
+            @PathVariable("columnId") long columnId,
+            @RequestParam("name") String newName,
+            @RequestParam(value = "maxStories", defaultValue = "0") int newMaxStories) {
+
+        BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId);
+
+
+        if (columnToEdit == null || columnToEdit.getBoardId() != boardId) {
+
+            return new RedirectView("/boards/" + boardId);
+        }
+
+
+        if (newName == null || newName.isBlank()) {
+
+            return new RedirectView("/boards/" + boardId);
+        }
+
+
+        columnToEdit.setName(newName.trim());
+        columnToEdit.setMaxStories(newMaxStories);
+
+
+        repoFactory.getBoardColumnRepo().persist(columnToEdit);
+
+        return new RedirectView("/boards/" + boardId);
+    }
+    @GetMapping("/edit/{columnId}")
+    public ModelAndView showEditForm(
+            @PathVariable("boardId") long boardId,
+            @PathVariable("columnId") long columnId) {
+
+        BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId);
+
+        if (columnToEdit == null || columnToEdit.getBoardId() != boardId) {
+            return new ModelAndView(new RedirectView("/boards/" + boardId));
+        }
+
+        ModelAndView mav = new ModelAndView("column-edit");
+        mav.addObject("boardId", boardId);
+        mav.addObject("column", columnToEdit);
+        return mav;
     }
 }

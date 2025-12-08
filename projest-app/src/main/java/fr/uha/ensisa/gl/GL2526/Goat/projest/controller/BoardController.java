@@ -1,29 +1,25 @@
 package fr.uha.ensisa.gl.GL2526.Goat.projest.controller;
 
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import java.util.Collection;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.ModelAndView;
 
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Board;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Story;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumn;
-import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
+
 @Controller
 @RequestMapping("/boards")
 public class BoardController {
@@ -53,7 +49,6 @@ public class BoardController {
         repoFactory.getBoardRepo().persist(board);
 
         createDefaultColumnsIfEmpty(board.getId());
-        seedDemoStories(board.getId());
 
         return "redirect:/boards";
     }
@@ -66,7 +61,6 @@ public class BoardController {
         }
 
         List<BoardColumn> dynamicColumns = createDefaultColumnsIfEmpty(id);
-        seedDemoStories(id);
 
         List<Story> stories = repoFactory.getStoryRepo()
                 .findByBoard(id)
@@ -77,6 +71,7 @@ public class BoardController {
                 .collect(Collectors.toMap(column -> column,
                         column -> stories.stream()
                                 .filter(story -> story.getColumnId() == column.getId())
+                                .sorted((s1, s2) -> Integer.compare(s1.getPosition(), s2.getPosition()))
                                 .collect(Collectors.toList()),
                         (a, b) -> a,
                         LinkedHashMap::new));
@@ -89,53 +84,15 @@ public class BoardController {
         return modelAndView;
     }
 
-    @PostMapping("/{boardId}/stories/{storyId}/move")
-    @ResponseBody
-    public ResponseEntity<?> moveStory(@PathVariable("boardId") long boardId,
-                                       @PathVariable("storyId") long storyId,
-                                       @RequestParam("columnId") long columnId) {
-
-        Story story = repoFactory.getStoryRepo().find(storyId);
-        if (story == null || story.getBoardId() != boardId) {
-            return ResponseEntity.notFound().build();
-        }
-
-        BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(columnId);
-        if (targetColumn == null || targetColumn.getBoardId() != boardId) {
-            return ResponseEntity.badRequest().body("Unknown column: " + columnId);
-        }
-
-        story.setColumnId(columnId);
-        repoFactory.getStoryRepo().persist(story);
-
-        return ResponseEntity.ok().build();
-    }
-
     private List<BoardColumn> createDefaultColumnsIfEmpty(long boardId) {
         List<BoardColumn> columns = (List<BoardColumn>) repoFactory.getBoardColumnRepo().findByBoardId(boardId);
         if (!columns.isEmpty()) return columns;
 
         int position = 1;
         for (StoryColumn staticColumn : StoryColumn.values()) {
-            BoardColumn column = new BoardColumn(boardId, staticColumn.getDisplayName(), position++);
+            BoardColumn column = new BoardColumn(boardId, staticColumn.getDisplayName(), position++, 0);
             repoFactory.getBoardColumnRepo().persist(column);
         }
         return (List<BoardColumn>) repoFactory.getBoardColumnRepo().findByBoardId(boardId);
-    }
-
-    private void seedDemoStories(long boardId) {
-        StoryRepo storyRepo = repoFactory.getStoryRepo();
-        if (!storyRepo.findByBoard(boardId).isEmpty()) return;
-
-        List<BoardColumn> columns = (List<BoardColumn>) repoFactory.getBoardColumnRepo().findByBoardId(boardId);
-        if (columns.isEmpty()) return;
-
-        long firstColumnId = columns.get(0).getId();
-        List<Story> demoStories = List.of(
-                new Story(boardId, "Registration flow broken", firstColumnId),
-                new Story(boardId, "Payment retries fail intermittently", firstColumnId),
-                new Story(boardId, "Update avatar API too slow", firstColumnId)
-        );
-        demoStories.forEach(storyRepo::persist);
     }
 }

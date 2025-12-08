@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StoryColumn.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">projest-model</a> &gt; <a href="index.source.html" class="el_package">fr.uha.ensisa.gl.GL2526.Goat.projest</a> &gt; <span class="el_source">StoryColumn.java</span></div><h1>StoryColumn.java</h1><pre class="source lang-java linenums">// Java
+package fr.uha.ensisa.gl.GL2526.Goat.projest;
+
+<span class="fc" id="L4">public enum StoryColumn {</span>
+<span class="fc" id="L5">    BACKLOG(&quot;BACKLOG&quot;),</span>
+<span class="fc" id="L6">    DONE(&quot;Done&quot;);</span>
+
+    private final String displayName;
+
+<span class="fc" id="L10">    StoryColumn(String displayName) {</span>
+<span class="fc" id="L11">        this.displayName = displayName;</span>
+<span class="fc" id="L12">    }</span>
+
+    public String getDisplayName() {
+<span class="fc" id="L15">        return displayName;</span>
+    }
+
+    
+    public static StoryColumn fromId(long id) {
+<span class="fc" id="L20">        StoryColumn[] values = StoryColumn.values();</span>
+<span class="pc bpc" id="L21" title="1 of 4 branches missed.">        if (id &lt; 0 || id &gt;= values.length) {</span>
+<span class="fc" id="L22">            throw new IllegalArgumentException(&quot;Invalid column id: &quot; + id);</span>
+        }
+<span class="fc" id="L24">        return values[(int) id];</span>
+    }
+
+    public long getId() {
+<span class="fc" id="L28">        return this.ordinal();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>
