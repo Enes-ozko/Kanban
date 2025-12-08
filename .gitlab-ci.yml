@@ -1,18 +1,8 @@
 image: maven:3-eclipse-temurin-21-alpine
 
 before_script:
-  - echo '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
-    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
-    <mirrors>
-      <mirror>
-        <id>ensisa</id>
-        <name>Nexus ENSISA</name>
-        <url>https://nexus.cluster.ensisa.uha.fr/repository/maven-public/</url>
-        <mirrorOf>*</mirrorOf>
-      </mirror>
-    </mirrors>
-  </settings>' > settings.xml
+  - echo '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd"><mirrors><mirror><id>ensisa</id><name>Nexus ENSISA</name><url>https://nexus.cluster.ensisa.uha.fr/repository/maven-public/</url><mirrorOf>*</mirrorOf></mirror></mirrors></settings>' > settings.xml
+
 
 variables:
   MAVEN_CLI_OPTS: "--batch-mode -s settings.xml -Dmaven.repo.local=libs"
