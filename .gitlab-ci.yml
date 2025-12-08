@@ -91,35 +91,34 @@ deploy-docker:
   script:
     - |
       echo "=== DÉBUT DU DEBUG ==="
-      # 1. On liste tous les JAR disponibles pour vérifier qu'ils sont bien là
-      find . -name "*.jar"
-      
-      # 2. On cherche spécifiquement le JAR de l'application (projest-app)
-      # On exclut 'original-' (le jar sans dépendances) et on prend celui du module app
+      # 1. Recherche du fichier
       WARFILE=$(find projest-app/target -name "projest-app-*.jar" ! -name "original-*.jar" -type f | head -n 1)
       
       if [ -z "$WARFILE" ]; then
-        echo "❌ ERREUR CRITIQUE : Aucun JAR exécutable trouvé pour projest-app !"
+        echo "❌ ERREUR : Aucun JAR trouvé !"
         exit 1
       fi
       
       echo "✅ Artefact sélectionné : $WARFILE"
       
-      # 3. Authentification
+      # 2. Authentification
       mkdir -p /kaniko/.docker
       echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
       
-      # 4. Génération du Dockerfile (Force brute)
+      # 3. Génération du Dockerfile
       echo "FROM eclipse-temurin:21-jre" > Dockerfile
       echo "WORKDIR /app" >> Dockerfile
       echo "EXPOSE 9091" >> Dockerfile
-      # On utilise le chemin relatif propre (ex: projest-app/target/app.jar)
       echo "COPY $WARFILE app.jar" >> Dockerfile
       echo "ENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]" >> Dockerfile
       
-      echo "=== CONTENU DU DOCKERFILE GÉNÉRÉ ==="
+      echo "=== CONTENU DU DOCKERFILE ==="
       cat Dockerfile
-      echo "===================================="
+      echo "============================="
+      
+      # 4. SUPPRESSION DU DOCKERIGNORE (LE FIX EST ICI)
+      echo "Suppression du .dockerignore pour autoriser la copie du JAR..."
+      rm -f .dockerignore
       
       # 5. Build
       /kaniko/executor --cleanup --registry-mirror docker.cluster.ensisa.uha.fr --context $CI_PROJECT_DIR --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
