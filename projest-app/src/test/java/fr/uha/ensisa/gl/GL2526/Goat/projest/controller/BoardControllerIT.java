@@ -114,7 +114,7 @@ public class BoardControllerIT {
         assertTrue(pageSource.contains("board"), "La page /boards/{id} ne semble pas afficher un board");
 
 
-        assertTrue(pageSource.contains("BACKLOG"),
+        assertTrue(pageSource.contains("Backlog"),
                 "La colonne BACKLOG n'est pas présente sur la page");
     }
 
