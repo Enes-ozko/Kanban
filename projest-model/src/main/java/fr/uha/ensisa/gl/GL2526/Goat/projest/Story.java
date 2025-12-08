@@ -8,6 +8,7 @@ public class Story {
     private String name;
     private long columnId;
     private int position;
+    private String description;
 
     public Story() {
         this.id = nextId++;
@@ -16,6 +17,14 @@ public class Story {
     public Story(String name) {
         this();
         this.name = name;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public Story(long boardId, String name) {

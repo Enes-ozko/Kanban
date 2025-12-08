@@ -8,75 +8,84 @@ public class Story {
     private String name;
     private long columnId;
     private int position;
+    private String description;
 
-<span class="fc" id="L12">    public Story() {</span>
-<span class="fc" id="L13">        this.id = nextId++;</span>
-<span class="fc" id="L14">    }</span>
+<span class="fc" id="L13">    public Story() {</span>
+<span class="fc" id="L14">        this.id = nextId++;</span>
+<span class="fc" id="L15">    }</span>
 
     public Story(String name) {
-<span class="fc" id="L17">        this();</span>
-<span class="fc" id="L18">        this.name = name;</span>
-<span class="fc" id="L19">    }</span>
+<span class="fc" id="L18">        this();</span>
+<span class="fc" id="L19">        this.name = name;</span>
+<span class="fc" id="L20">    }</span>
+
+    public String getDescription() {
+<span class="nc" id="L23">        return description;</span>
+    }
+
+    public void setDescription(String description) {
+<span class="nc" id="L27">        this.description = description;</span>
+<span class="nc" id="L28">    }</span>
 
     public Story(long boardId, String name) {
-<span class="fc" id="L22">        this(name);</span>
-<span class="fc" id="L23">        this.boardId = boardId;</span>
-<span class="fc" id="L24">    }</span>
+<span class="fc" id="L31">        this(name);</span>
+<span class="fc" id="L32">        this.boardId = boardId;</span>
+<span class="fc" id="L33">    }</span>
 
     public Story(long boardId, String name, long columnId) {
-<span class="fc" id="L27">        this(boardId, name);</span>
-<span class="fc" id="L28">        this.columnId = columnId;</span>
-<span class="fc" id="L29">        this.position = 0;</span>
-<span class="fc" id="L30">    }</span>
+<span class="fc" id="L36">        this(boardId, name);</span>
+<span class="fc" id="L37">        this.columnId = columnId;</span>
+<span class="fc" id="L38">        this.position = 0;</span>
+<span class="fc" id="L39">    }</span>
 
     public Story(long boardId, String name, long columnId, int position) {
-<span class="nc" id="L33">        this(boardId, name, columnId);</span>
-<span class="nc" id="L34">        this.position = position;</span>
-<span class="nc" id="L35">    }</span>
+<span class="nc" id="L42">        this(boardId, name, columnId);</span>
+<span class="nc" id="L43">        this.position = position;</span>
+<span class="nc" id="L44">    }</span>
 
     public long getId() {
-<span class="fc" id="L38">        return id;</span>
+<span class="fc" id="L47">        return id;</span>
     }
 
     public void setId(long id) {
-<span class="fc" id="L42">        this.id = id;</span>
-<span class="fc" id="L43">    }</span>
+<span class="fc" id="L51">        this.id = id;</span>
+<span class="fc" id="L52">    }</span>
 
     public long getBoardId() {
-<span class="fc" id="L46">        return boardId;</span>
+<span class="fc" id="L55">        return boardId;</span>
     }
 
     public void setBoardId(long boardId) {
-<span class="fc" id="L50">        this.boardId = boardId;</span>
-<span class="fc" id="L51">    }</span>
+<span class="fc" id="L59">        this.boardId = boardId;</span>
+<span class="fc" id="L60">    }</span>
 
     public String getName() {
-<span class="fc" id="L54">        return name;</span>
+<span class="fc" id="L63">        return name;</span>
     }
 
     public void setName(String name) {
-<span class="fc" id="L58">        this.name = name;</span>
-<span class="fc" id="L59">    }</span>
+<span class="fc" id="L67">        this.name = name;</span>
+<span class="fc" id="L68">    }</span>
 
     public long getColumnId() {
-<span class="fc" id="L62">        return columnId;</span>
+<span class="fc" id="L71">        return columnId;</span>
     }
 
     public void setColumnId(long columnId) {
-<span class="fc" id="L66">        this.columnId = columnId;</span>
-<span class="fc" id="L67">    }</span>
+<span class="fc" id="L75">        this.columnId = columnId;</span>
+<span class="fc" id="L76">    }</span>
 
     public String getTitle() {
-<span class="fc" id="L70">        return this.name;</span>
+<span class="fc" id="L79">        return this.name;</span>
     }
 
     public int getPosition() {
-<span class="nc" id="L74">        return position;</span>
+<span class="nc" id="L83">        return position;</span>
     }
 
     public void setPosition(int position) {
-<span class="nc" id="L78">        this.position = position;</span>
-<span class="nc" id="L79">    }</span>
+<span class="nc" id="L87">        this.position = position;</span>
+<span class="nc" id="L88">    }</span>
     
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

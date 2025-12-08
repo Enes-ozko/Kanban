@@ -38,132 +38,137 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
     @PostMapping
     public ModelAndView createStory(@PathVariable(&quot;boardId&quot;) long boardId,
                                     @RequestParam(&quot;name&quot;) String name,
+                                    @RequestParam(value = &quot;description&quot;, required = false) String description,
                                     @RequestParam(value = &quot;column&quot;, required = false) Long columnId) { // CORRIGÉ: Long objet
 
-<span class="fc" id="L43">        Board board = repoFactory.getBoardRepo().find(boardId);</span>
-<span class="fc bfc" id="L44" title="All 2 branches covered.">        if (board == null) return new ModelAndView(&quot;redirect:/boards&quot;);</span>
+<span class="fc" id="L44">        Board board = repoFactory.getBoardRepo().find(boardId);</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        if (board == null) return new ModelAndView(&quot;redirect:/boards&quot;);</span>
 
-<span class="pc bpc" id="L46" title="1 of 4 branches missed.">        if (name == null || name.isBlank()) {</span>
-<span class="fc" id="L47">            ModelAndView mav = showCreateForm(boardId);</span>
-<span class="fc" id="L48">            mav.addObject(&quot;error&quot;, &quot;Story name is required&quot;);</span>
-<span class="fc" id="L49">            return mav;</span>
+<span class="pc bpc" id="L47" title="1 of 4 branches missed.">        if (name == null || name.isBlank()) {</span>
+<span class="fc" id="L48">            ModelAndView mav = showCreateForm(boardId);</span>
+<span class="fc" id="L49">            mav.addObject(&quot;error&quot;, &quot;Story name is required&quot;);</span>
+<span class="fc" id="L50">            return mav;</span>
         }
 
 
-<span class="fc" id="L53">        Collection&lt;BoardColumn&gt; columnsCollection = repoFactory.getBoardColumnRepo().findByBoardId(boardId);</span>
-<span class="fc" id="L54">        List&lt;BoardColumn&gt; columns = columnsCollection.stream().collect(Collectors.toList());</span>
-<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (columns.isEmpty()) {</span>
+<span class="fc" id="L54">        Collection&lt;BoardColumn&gt; columnsCollection = repoFactory.getBoardColumnRepo().findByBoardId(boardId);</span>
+<span class="fc" id="L55">        List&lt;BoardColumn&gt; columns = columnsCollection.stream().collect(Collectors.toList());</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        if (columns.isEmpty()) {</span>
 
-<span class="fc" id="L57">            int position = 1;</span>
-<span class="fc bfc" id="L58" title="All 2 branches covered.">            for (fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumn staticColumn : fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumn.values()) {</span>
-<span class="fc" id="L59">                BoardColumn column = new BoardColumn(boardId, staticColumn.getDisplayName(), position++, 0);</span>
-<span class="fc" id="L60">                repoFactory.getBoardColumnRepo().persist(column);</span>
+<span class="fc" id="L58">            int position = 1;</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">            for (fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumn staticColumn : fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumn.values()) {</span>
+<span class="fc" id="L60">                BoardColumn column = new BoardColumn(boardId, staticColumn.getDisplayName(), position++, 0);</span>
+<span class="fc" id="L61">                repoFactory.getBoardColumnRepo().persist(column);</span>
             }
-<span class="fc" id="L62">            columnsCollection = repoFactory.getBoardColumnRepo().findByBoardId(boardId);</span>
-<span class="fc" id="L63">            columns = columnsCollection.stream().collect(Collectors.toList());</span>
+<span class="fc" id="L63">            columnsCollection = repoFactory.getBoardColumnRepo().findByBoardId(boardId);</span>
+<span class="fc" id="L64">            columns = columnsCollection.stream().collect(Collectors.toList());</span>
         }
         
-<span class="fc" id="L66">        BoardColumn backlogColumn = columns.stream()</span>
-<span class="fc" id="L67">                .filter(col -&gt; col.getName().equals(&quot;BACKLOG&quot;))</span>
-<span class="fc" id="L68">                .findFirst()</span>
-<span class="fc" id="L69">                .orElse(null);</span>
+<span class="fc" id="L67">        BoardColumn backlogColumn = columns.stream()</span>
+<span class="fc" id="L68">                .filter(col -&gt; col.getName().equals(&quot;BACKLOG&quot;))</span>
+<span class="fc" id="L69">                .findFirst()</span>
+<span class="fc" id="L70">                .orElse(null);</span>
         
-<span class="fc bfc" id="L71" title="All 2 branches covered.">        if (backlogColumn == null) {</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        if (backlogColumn == null) {</span>
             // Fallback: if no backlog column found, create one
-<span class="fc" id="L73">            backlogColumn = new BoardColumn(boardId, &quot;BACKLOG&quot;, 1, 0);</span>
-<span class="fc" id="L74">            repoFactory.getBoardColumnRepo().persist(backlogColumn);</span>
+<span class="fc" id="L74">            backlogColumn = new BoardColumn(boardId, &quot;BACKLOG&quot;, 1, 0);</span>
+<span class="fc" id="L75">            repoFactory.getBoardColumnRepo().persist(backlogColumn);</span>
         }
         
-<span class="fc" id="L77">        long backlogColumnId = backlogColumn.getId();</span>
+<span class="fc" id="L78">        long backlogColumnId = backlogColumn.getId();</span>
         
-<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (backlogColumn.getMaxStories() &gt; 0) {</span>
-<span class="fc" id="L80">            long currentStoriesCount = repoFactory.getStoryRepo()</span>
-<span class="fc" id="L81">                    .findAll().stream()</span>
-<span class="pc bpc" id="L82" title="2 of 4 branches missed.">                    .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == backlogColumnId)</span>
-<span class="fc" id="L83">                    .count();</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        if (backlogColumn.getMaxStories() &gt; 0) {</span>
+<span class="fc" id="L81">            long currentStoriesCount = repoFactory.getStoryRepo()</span>
+<span class="fc" id="L82">                    .findAll().stream()</span>
+<span class="pc bpc" id="L83" title="2 of 4 branches missed.">                    .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == backlogColumnId)</span>
+<span class="fc" id="L84">                    .count();</span>
 
-<span class="pc bpc" id="L85" title="1 of 2 branches missed.">            if (currentStoriesCount &gt;= backlogColumn.getMaxStories()) {</span>
-<span class="fc" id="L86">                ModelAndView mav = showCreateForm(boardId);</span>
-<span class="fc" id="L87">                mav.addObject(&quot;error&quot;, &quot;Limite WIP atteinte (&quot; + currentStoriesCount + &quot;/&quot; + backlogColumn.getMaxStories() + &quot;)&quot;);</span>
-<span class="fc" id="L88">                mav.addObject(&quot;name&quot;, name);</span>
-<span class="fc" id="L89">                return mav;</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">            if (currentStoriesCount &gt;= backlogColumn.getMaxStories()) {</span>
+<span class="fc" id="L87">                ModelAndView mav = showCreateForm(boardId);</span>
+<span class="fc" id="L88">                mav.addObject(&quot;error&quot;, &quot;Limite WIP atteinte (&quot; + currentStoriesCount + &quot;/&quot; + backlogColumn.getMaxStories() + &quot;)&quot;);</span>
+<span class="fc" id="L89">                mav.addObject(&quot;name&quot;, name);</span>
+<span class="fc" id="L90">                return mav;</span>
             }
         }
 
 
-<span class="fc" id="L94">        repoFactory.getStoryRepo().findAll().stream()</span>
-<span class="pc bnc" id="L95" title="All 4 branches missed.">                .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == backlogColumnId)</span>
-<span class="fc" id="L96">                .forEach(s -&gt; {</span>
-<span class="nc" id="L97">                    s.setPosition(s.getPosition() + 1);</span>
-<span class="nc" id="L98">                    repoFactory.getStoryRepo().persist(s);</span>
-<span class="nc" id="L99">                });</span>
+<span class="fc" id="L95">        repoFactory.getStoryRepo().findAll().stream()</span>
+<span class="pc bnc" id="L96" title="All 4 branches missed.">                .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == backlogColumnId)</span>
+<span class="fc" id="L97">                .forEach(s -&gt; {</span>
+<span class="nc" id="L98">                    s.setPosition(s.getPosition() + 1);</span>
+<span class="nc" id="L99">                    repoFactory.getStoryRepo().persist(s);</span>
+<span class="nc" id="L100">                });</span>
 
 
-<span class="fc" id="L102">        Story story = new Story(boardId, name.trim(), backlogColumnId, 0);</span>
-<span class="fc" id="L103">        repoFactory.getStoryRepo().persist(story);</span>
+<span class="fc" id="L103">        Story story = new Story(boardId, name.trim(), backlogColumnId, 0);</span>
+<span class="fc" id="L104">        story.setDescription(description);</span>
+<span class="fc" id="L105">        repoFactory.getStoryRepo().persist(story);</span>
 
-<span class="fc" id="L105">        return new ModelAndView(&quot;redirect:/boards/&quot; + boardId);</span>
+<span class="fc" id="L107">        return new ModelAndView(&quot;redirect:/boards/&quot; + boardId);</span>
     }
 
 
     @GetMapping(&quot;/{storyId}/edit&quot;)
     public ModelAndView showEditForm(@PathVariable(&quot;boardId&quot;) long boardId,
-                                     @PathVariable(&quot;storyId&quot;) long storyId) {
-<span class="fc" id="L112">        Board board = repoFactory.getBoardRepo().find(boardId);</span>
-<span class="fc" id="L113">        Story story = repoFactory.getStoryRepo().find(storyId);</span>
+                                     @PathVariable(&quot;storyId&quot;) long storyId)
+    {
+<span class="fc" id="L115">        Board board = repoFactory.getBoardRepo().find(boardId);</span>
+<span class="fc" id="L116">        Story story = repoFactory.getStoryRepo().find(storyId);</span>
 
-<span class="pc bpc" id="L115" title="1 of 4 branches missed.">        if (board == null || story == null) return new ModelAndView(&quot;redirect:/boards/&quot; + boardId);</span>
+<span class="pc bpc" id="L118" title="1 of 4 branches missed.">        if (board == null || story == null) return new ModelAndView(&quot;redirect:/boards/&quot; + boardId);</span>
 
-<span class="fc" id="L117">        ModelAndView mav = new ModelAndView(&quot;story-form&quot;);</span>
-<span class="fc" id="L118">        mav.addObject(&quot;board&quot;, board);</span>
-<span class="fc" id="L119">        mav.addObject(&quot;story&quot;, story);</span>
-<span class="fc" id="L120">        mav.addObject(&quot;columns&quot;, repoFactory.getBoardColumnRepo().findByBoardId(boardId));</span>
-<span class="fc" id="L121">        return mav;</span>
+<span class="fc" id="L120">        ModelAndView mav = new ModelAndView(&quot;story-form&quot;);</span>
+<span class="fc" id="L121">        mav.addObject(&quot;board&quot;, board);</span>
+<span class="fc" id="L122">        mav.addObject(&quot;story&quot;, story);</span>
+<span class="fc" id="L123">        mav.addObject(&quot;columns&quot;, repoFactory.getBoardColumnRepo().findByBoardId(boardId));</span>
+<span class="fc" id="L124">        return mav;</span>
     }
 
     @PostMapping(&quot;/{storyId}/edit&quot;)
     public ModelAndView updateStory(@PathVariable(&quot;boardId&quot;) long boardId,
                                     @PathVariable(&quot;storyId&quot;) long storyId,
                                     @RequestParam(&quot;name&quot;) String name,
+                                    @RequestParam(value = &quot;description&quot;, required = false) String description,
                                     @RequestParam(value = &quot;column&quot;, required = false) Long columnId) {
 
-<span class="fc" id="L130">        Story story = repoFactory.getStoryRepo().find(storyId);</span>
-<span class="fc bfc" id="L131" title="All 2 branches covered.">        if (story == null) return new ModelAndView(&quot;redirect:/boards/&quot; + boardId);</span>
+<span class="fc" id="L134">        Story story = repoFactory.getStoryRepo().find(storyId);</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">        if (story == null) return new ModelAndView(&quot;redirect:/boards/&quot; + boardId);</span>
 
-<span class="pc bpc" id="L133" title="1 of 4 branches missed.">        if (name == null || name.isBlank()) {</span>
-<span class="fc" id="L134">            ModelAndView mav = showEditForm(boardId, storyId);</span>
-<span class="fc" id="L135">            mav.addObject(&quot;error&quot;, &quot;Story name cannot be empty&quot;);</span>
-<span class="fc" id="L136">            return mav;</span>
+<span class="pc bpc" id="L137" title="1 of 4 branches missed.">        if (name == null || name.isBlank()) {</span>
+<span class="fc" id="L138">            ModelAndView mav = showEditForm(boardId, storyId);</span>
+<span class="fc" id="L139">            mav.addObject(&quot;error&quot;, &quot;Story name cannot be empty&quot;);</span>
+<span class="fc" id="L140">            return mav;</span>
         }
 
-<span class="pc bpc" id="L139" title="1 of 4 branches missed.">        if (columnId != null &amp;&amp; columnId != story.getColumnId()) {</span>
-<span class="fc" id="L140">            BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(columnId);</span>
-<span class="pc bpc" id="L141" title="2 of 4 branches missed.">            if (targetColumn != null &amp;&amp; targetColumn.getMaxStories() &gt; 0) {</span>
-<span class="fc" id="L142">                long targetColIdPrimitive = columnId.longValue();</span>
-<span class="fc" id="L143">                long currentStoriesCount = repoFactory.getStoryRepo().findAll().stream()</span>
-<span class="pc bpc" id="L144" title="2 of 4 branches missed.">                        .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == targetColIdPrimitive)</span>
-<span class="fc" id="L145">                        .count();</span>
+<span class="pc bpc" id="L143" title="1 of 4 branches missed.">        if (columnId != null &amp;&amp; columnId != story.getColumnId()) {</span>
+<span class="fc" id="L144">            BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(columnId);</span>
+<span class="pc bpc" id="L145" title="2 of 4 branches missed.">            if (targetColumn != null &amp;&amp; targetColumn.getMaxStories() &gt; 0) {</span>
+<span class="fc" id="L146">                long targetColIdPrimitive = columnId.longValue();</span>
+<span class="fc" id="L147">                long currentStoriesCount = repoFactory.getStoryRepo().findAll().stream()</span>
+<span class="pc bpc" id="L148" title="2 of 4 branches missed.">                        .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == targetColIdPrimitive)</span>
+<span class="fc" id="L149">                        .count();</span>
 
-<span class="pc bpc" id="L147" title="1 of 2 branches missed.">                if (currentStoriesCount &gt;= targetColumn.getMaxStories()) {</span>
-<span class="fc" id="L148">                    ModelAndView mav = showEditForm(boardId, storyId);</span>
-<span class="fc" id="L149">                    mav.addObject(&quot;error&quot;, &quot;La colonne est pleine&quot;);</span>
-<span class="fc" id="L150">                    return mav;</span>
+<span class="pc bpc" id="L151" title="1 of 2 branches missed.">                if (currentStoriesCount &gt;= targetColumn.getMaxStories()) {</span>
+<span class="fc" id="L152">                    ModelAndView mav = showEditForm(boardId, storyId);</span>
+<span class="fc" id="L153">                    mav.addObject(&quot;error&quot;, &quot;La colonne est pleine&quot;);</span>
+<span class="fc" id="L154">                    return mav;</span>
                 }
             }
-<span class="nc" id="L153">            story.setColumnId(columnId);</span>
+<span class="nc" id="L157">            story.setColumnId(columnId);</span>
         }
 
-<span class="fc" id="L156">        story.setName(name.trim());</span>
-<span class="fc" id="L157">        repoFactory.getStoryRepo().persist(story);</span>
-<span class="fc" id="L158">        return new ModelAndView(&quot;redirect:/boards/&quot; + boardId);</span>
+<span class="fc" id="L160">        story.setName(name.trim());</span>
+<span class="fc" id="L161">        story.setDescription(description);</span>
+<span class="fc" id="L162">        repoFactory.getStoryRepo().persist(story);</span>
+<span class="fc" id="L163">        return new ModelAndView(&quot;redirect:/boards/&quot; + boardId);</span>
     }
 
 
     @PostMapping(&quot;/{storyId}/delete&quot;)
     public ModelAndView deleteStory(@PathVariable(&quot;boardId&quot;) long boardId,
                                     @PathVariable(&quot;storyId&quot;) long storyId) {
-<span class="fc" id="L165">        repoFactory.getStoryRepo().remove(storyId);</span>
-<span class="fc" id="L166">        return new ModelAndView(&quot;redirect:/boards/&quot; + boardId);</span>
+<span class="fc" id="L170">        repoFactory.getStoryRepo().remove(storyId);</span>
+<span class="fc" id="L171">        return new ModelAndView(&quot;redirect:/boards/&quot; + boardId);</span>
     }
 
 
@@ -172,76 +177,76 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
                                             @PathVariable(&quot;storyId&quot;) long storyId,
                                             @RequestParam(&quot;columnId&quot;) long columnId,
                                             @RequestParam(value = &quot;position&quot;, required = false) Integer position) {
-<span class="fc" id="L175">        Story story = repoFactory.getStoryRepo().find(storyId);</span>
-<span class="fc" id="L176">        BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(columnId);</span>
+<span class="fc" id="L180">        Story story = repoFactory.getStoryRepo().find(storyId);</span>
+<span class="fc" id="L181">        BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(columnId);</span>
 
-<span class="pc bpc" id="L178" title="1 of 4 branches missed.">        if (story == null || targetColumn == null) return ResponseEntity.notFound().build();</span>
+<span class="pc bpc" id="L183" title="1 of 4 branches missed.">        if (story == null || targetColumn == null) return ResponseEntity.notFound().build();</span>
 
-<span class="pc bpc" id="L180" title="1 of 4 branches missed.">        if (targetColumn.getMaxStories() &gt; 0 &amp;&amp; story.getColumnId() != columnId) {</span>
-<span class="fc" id="L181">            long count = repoFactory.getStoryRepo().findAll().stream()</span>
-<span class="pc bpc" id="L182" title="2 of 4 branches missed.">                    .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == columnId)</span>
-<span class="fc" id="L183">                    .count();</span>
-<span class="pc bpc" id="L184" title="1 of 2 branches missed.">            if (count &gt;= targetColumn.getMaxStories()) {</span>
-<span class="fc" id="L185">                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(&quot;Column is full&quot;);</span>
+<span class="pc bpc" id="L185" title="1 of 4 branches missed.">        if (targetColumn.getMaxStories() &gt; 0 &amp;&amp; story.getColumnId() != columnId) {</span>
+<span class="fc" id="L186">            long count = repoFactory.getStoryRepo().findAll().stream()</span>
+<span class="pc bpc" id="L187" title="2 of 4 branches missed.">                    .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == columnId)</span>
+<span class="fc" id="L188">                    .count();</span>
+<span class="pc bpc" id="L189" title="1 of 2 branches missed.">            if (count &gt;= targetColumn.getMaxStories()) {</span>
+<span class="fc" id="L190">                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(&quot;Column is full&quot;);</span>
             }
         }
 
-<span class="fc" id="L189">        long oldColumnId = story.getColumnId();</span>
-<span class="fc" id="L190">        int oldPosition = story.getPosition();</span>
-<span class="pc bpc" id="L191" title="1 of 2 branches missed.">        boolean isMovingToDifferentColumn = (oldColumnId != columnId);</span>
+<span class="fc" id="L194">        long oldColumnId = story.getColumnId();</span>
+<span class="fc" id="L195">        int oldPosition = story.getPosition();</span>
+<span class="pc bpc" id="L196" title="1 of 2 branches missed.">        boolean isMovingToDifferentColumn = (oldColumnId != columnId);</span>
 
-<span class="pc bpc" id="L193" title="1 of 2 branches missed.">        if (isMovingToDifferentColumn) {</span>
+<span class="pc bpc" id="L198" title="1 of 2 branches missed.">        if (isMovingToDifferentColumn) {</span>
 
-<span class="fc" id="L195">            int maxPosition = repoFactory.getStoryRepo().findAll().stream()</span>
-<span class="pc bnc" id="L196" title="All 4 branches missed.">                    .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == columnId)</span>
-<span class="fc" id="L197">                    .mapToInt(Story::getPosition)</span>
-<span class="fc" id="L198">                    .max()</span>
-<span class="fc" id="L199">                    .orElse(-1);</span>
-<span class="fc" id="L200">            story.setPosition(maxPosition + 1);</span>
+<span class="fc" id="L200">            int maxPosition = repoFactory.getStoryRepo().findAll().stream()</span>
+<span class="pc bnc" id="L201" title="All 4 branches missed.">                    .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == columnId)</span>
+<span class="fc" id="L202">                    .mapToInt(Story::getPosition)</span>
+<span class="fc" id="L203">                    .max()</span>
+<span class="fc" id="L204">                    .orElse(-1);</span>
+<span class="fc" id="L205">            story.setPosition(maxPosition + 1);</span>
             
 
-<span class="fc" id="L203">            repoFactory.getStoryRepo().findAll().stream()</span>
-<span class="pc bnc" id="L204" title="All 6 branches missed.">                    .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == oldColumnId &amp;&amp; s.getPosition() &gt; oldPosition)</span>
-<span class="fc" id="L205">                    .forEach(s -&gt; {</span>
-<span class="nc" id="L206">                        s.setPosition(s.getPosition() - 1);</span>
-<span class="nc" id="L207">                        repoFactory.getStoryRepo().persist(s);</span>
-<span class="nc" id="L208">                    });</span>
-<span class="fc" id="L209">        } else {</span>
+<span class="fc" id="L208">            repoFactory.getStoryRepo().findAll().stream()</span>
+<span class="pc bnc" id="L209" title="All 6 branches missed.">                    .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == oldColumnId &amp;&amp; s.getPosition() &gt; oldPosition)</span>
+<span class="fc" id="L210">                    .forEach(s -&gt; {</span>
+<span class="nc" id="L211">                        s.setPosition(s.getPosition() - 1);</span>
+<span class="nc" id="L212">                        repoFactory.getStoryRepo().persist(s);</span>
+<span class="nc" id="L213">                    });</span>
+<span class="fc" id="L214">        } else {</span>
 
-<span class="nc bnc" id="L211" title="All 2 branches missed.">            if (position != null) {</span>
-<span class="nc" id="L212">                int targetPosition = position;</span>
+<span class="nc bnc" id="L216" title="All 2 branches missed.">            if (position != null) {</span>
+<span class="nc" id="L217">                int targetPosition = position;</span>
                 
-<span class="nc bnc" id="L214" title="All 2 branches missed.">                if (targetPosition != oldPosition) {</span>
+<span class="nc bnc" id="L219" title="All 2 branches missed.">                if (targetPosition != oldPosition) {</span>
 
-<span class="nc bnc" id="L216" title="All 2 branches missed.">                    if (targetPosition &lt; oldPosition) {</span>
+<span class="nc bnc" id="L221" title="All 2 branches missed.">                    if (targetPosition &lt; oldPosition) {</span>
 
-<span class="nc" id="L218">                        repoFactory.getStoryRepo().findAll().stream()</span>
-<span class="nc bnc" id="L219" title="All 4 branches missed.">                                .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == columnId </span>
-<span class="nc bnc" id="L220" title="All 2 branches missed.">                                        &amp;&amp; s.getId() != storyId </span>
-<span class="nc bnc" id="L221" title="All 4 branches missed.">                                        &amp;&amp; s.getPosition() &gt;= targetPosition &amp;&amp; s.getPosition() &lt; oldPosition)</span>
-<span class="nc" id="L222">                                .forEach(s -&gt; {</span>
-<span class="nc" id="L223">                                    s.setPosition(s.getPosition() + 1);</span>
-<span class="nc" id="L224">                                    repoFactory.getStoryRepo().persist(s);</span>
-<span class="nc" id="L225">                                });</span>
+<span class="nc" id="L223">                        repoFactory.getStoryRepo().findAll().stream()</span>
+<span class="nc bnc" id="L224" title="All 4 branches missed.">                                .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == columnId </span>
+<span class="nc bnc" id="L225" title="All 2 branches missed.">                                        &amp;&amp; s.getId() != storyId </span>
+<span class="nc bnc" id="L226" title="All 4 branches missed.">                                        &amp;&amp; s.getPosition() &gt;= targetPosition &amp;&amp; s.getPosition() &lt; oldPosition)</span>
+<span class="nc" id="L227">                                .forEach(s -&gt; {</span>
+<span class="nc" id="L228">                                    s.setPosition(s.getPosition() + 1);</span>
+<span class="nc" id="L229">                                    repoFactory.getStoryRepo().persist(s);</span>
+<span class="nc" id="L230">                                });</span>
                     } else {
                         // Moving down: shift stories up
-<span class="nc" id="L228">                        repoFactory.getStoryRepo().findAll().stream()</span>
-<span class="nc bnc" id="L229" title="All 4 branches missed.">                                .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == columnId </span>
-<span class="nc bnc" id="L230" title="All 2 branches missed.">                                        &amp;&amp; s.getId() != storyId </span>
-<span class="nc bnc" id="L231" title="All 4 branches missed.">                                        &amp;&amp; s.getPosition() &gt; oldPosition &amp;&amp; s.getPosition() &lt;= targetPosition)</span>
-<span class="nc" id="L232">                                .forEach(s -&gt; {</span>
-<span class="nc" id="L233">                                    s.setPosition(s.getPosition() - 1);</span>
-<span class="nc" id="L234">                                    repoFactory.getStoryRepo().persist(s);</span>
-<span class="nc" id="L235">                                });</span>
+<span class="nc" id="L233">                        repoFactory.getStoryRepo().findAll().stream()</span>
+<span class="nc bnc" id="L234" title="All 4 branches missed.">                                .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == columnId </span>
+<span class="nc bnc" id="L235" title="All 2 branches missed.">                                        &amp;&amp; s.getId() != storyId </span>
+<span class="nc bnc" id="L236" title="All 4 branches missed.">                                        &amp;&amp; s.getPosition() &gt; oldPosition &amp;&amp; s.getPosition() &lt;= targetPosition)</span>
+<span class="nc" id="L237">                                .forEach(s -&gt; {</span>
+<span class="nc" id="L238">                                    s.setPosition(s.getPosition() - 1);</span>
+<span class="nc" id="L239">                                    repoFactory.getStoryRepo().persist(s);</span>
+<span class="nc" id="L240">                                });</span>
                     }
-<span class="nc" id="L237">                    story.setPosition(targetPosition);</span>
+<span class="nc" id="L242">                    story.setPosition(targetPosition);</span>
                 }
             }
         }
 
-<span class="fc" id="L242">        story.setColumnId(columnId);</span>
-<span class="fc" id="L243">        repoFactory.getStoryRepo().persist(story);</span>
-<span class="fc" id="L244">        return ResponseEntity.ok(&quot;Moved&quot;);</span>
+<span class="fc" id="L247">        story.setColumnId(columnId);</span>
+<span class="fc" id="L248">        repoFactory.getStoryRepo().persist(story);</span>
+<span class="fc" id="L249">        return ResponseEntity.ok(&quot;Moved&quot;);</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

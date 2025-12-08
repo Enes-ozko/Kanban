@@ -121,10 +121,46 @@
             border-color: rgba(99, 102, 241, 0.6); /* Petit effet de survol sur la carte */
         }
 
+
         .story-name {
             flex-grow: 1;
             word-break: break-word; /* Évite que le texte casse tout */
         }
+
+        .story-btn-view {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            color: #60a5fa; /* Bleu clair */
+            padding: 0 4px;
+            opacity: 0.7;
+            transition: all 0.1s;
+        }
+        .story-btn-view:hover { opacity: 1; transform: scale(1.1); }
+
+        /* Style pour la Modal (fenêtre de détails) */
+        dialog {
+            background: radial-gradient(circle at top left, rgba(30, 41, 59, 0.98), #0f172a);
+            color: var(--text-main);
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.9);
+        }
+        dialog::backdrop {
+            background: rgba(5, 8, 22, 0.6);
+            backdrop-filter: blur(4px);
+        }
+        .modal-title { font-size: 18px; margin: 0 0 12px 0; color: var(--accent); }
+        .modal-desc {
+            white-space: pre-wrap; /* Garde les sauts de ligne */
+            font-size: 14px; line-height: 1.6; color: var(--text-soft);
+            background: rgba(0,0,0,0.2); padding: 12px; border-radius: 8px;
+        }
+        .modal-actions { text-align: right; margin-top: 20px; }
 
         .story-actions {
             display: flex;
@@ -248,6 +284,12 @@
                         <span class="story-name" th:text="${story.name}">Story Name</span>
 
                         <div class="story-actions">
+                            <button type="button" class="story-btn-view" title="View details"
+                                    th:data-name="${story.name}"
+                                    th:data-desc="${story.description}"
+                                    onclick="openStoryModal(this)">
+                                👁
+                            </button>
                             <a th:href="@{'/boards/' + ${board.id} + '/stories/' + ${story.id} + '/edit'}"
                                class="story-btn-edit" title="Edit story">✎</a>
 
@@ -264,6 +306,13 @@
         </div>
     </section>
 </div>
+<dialog id="storyModal">
+    <h3 id="modalTitle" class="modal-title">Story Name</h3>
+    <div id="modalDesc" class="modal-desc">Description goes here...</div>
+    <div class="modal-actions">
+        <button class="btn-ghost" onclick="document.getElementById('storyModal').close()">Close</button>
+    </div>
+</dialog>
 
 <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -444,6 +493,23 @@
 
         syncPlaceholders(); updateColumnCounts();
     });
+    function openStoryModal(button) {
+        const modal = document.getElementById('storyModal');
+        const title = document.getElementById('modalTitle');
+        const desc = document.getElementById('modalDesc');
+
+        title.innerText = button.dataset.name;
+        // Si pas de description, on met un texte par défaut
+        desc.innerText = button.dataset.desc || "No description provided for this story.";
+
+        modal.showModal();
+    }
+
+    // Fermer si on clique en dehors de la boîte
+    document.getElementById('storyModal').addEventListener('click', (e) => {
+        if (e.target.tagName === 'DIALOG') e.target.close();
+    });
+
 </script>
 <div id="errorToast" class="toast-notification">Error</div>
 </body>

@@ -38,6 +38,7 @@ public class StoryController {
     @PostMapping
     public ModelAndView createStory(@PathVariable("boardId") long boardId,
                                     @RequestParam("name") String name,
+                                    @RequestParam(value = "description", required = false) String description,
                                     @RequestParam(value = "column", required = false) Long columnId) { // CORRIGÉ: Long objet
 
         Board board = repoFactory.getBoardRepo().find(boardId);
@@ -100,6 +101,7 @@ public class StoryController {
 
 
         Story story = new Story(boardId, name.trim(), backlogColumnId, 0);
+        story.setDescription(description);
         repoFactory.getStoryRepo().persist(story);
 
         return new ModelAndView("redirect:/boards/" + boardId);
@@ -108,7 +110,8 @@ public class StoryController {
 
     @GetMapping("/{storyId}/edit")
     public ModelAndView showEditForm(@PathVariable("boardId") long boardId,
-                                     @PathVariable("storyId") long storyId) {
+                                     @PathVariable("storyId") long storyId)
+    {
         Board board = repoFactory.getBoardRepo().find(boardId);
         Story story = repoFactory.getStoryRepo().find(storyId);
 
@@ -125,6 +128,7 @@ public class StoryController {
     public ModelAndView updateStory(@PathVariable("boardId") long boardId,
                                     @PathVariable("storyId") long storyId,
                                     @RequestParam("name") String name,
+                                    @RequestParam(value = "description", required = false) String description,
                                     @RequestParam(value = "column", required = false) Long columnId) {
 
         Story story = repoFactory.getStoryRepo().find(storyId);
@@ -154,6 +158,7 @@ public class StoryController {
         }
 
         story.setName(name.trim());
+        story.setDescription(description);
         repoFactory.getStoryRepo().persist(story);
         return new ModelAndView("redirect:/boards/" + boardId);
     }
