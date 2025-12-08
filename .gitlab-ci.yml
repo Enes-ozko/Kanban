@@ -86,7 +86,7 @@ deploy-docker:
       artifacts: true
   rules:
     - if: '$CI_COMMIT_REF_NAME == "master"'
-    - if: '$CI_COMMIT_REF_NAME =~ /^release\/.*$/'
+    - if: '$CI_COMMIT_REF_NAME =~ /^release.*$/'
   script:
     - |
       # 1. Trouver l'artefact (WAR ou JAR)
