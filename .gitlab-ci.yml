@@ -81,21 +81,22 @@ deploy-docker:
   image:
     name: gcr.io/kaniko-project/executor:debug
     entrypoint: [""]
+  needs:
+    - job: integration-test
+      artifacts: true
   rules:
-    # Exécuter uniquement sur master ou les branches release
     - if: '$CI_COMMIT_REF_NAME == "master"'
     - if: '$CI_COMMIT_REF_NAME =~ /^release\/.*$/'
   script:
-    # On cherche le fichier WAR ou JAR généré précédemment
-    - WARFILE=$(find . \( -name '*.war' -o -name '*.jar' \) -path '*/target/*' -type f | head -n 1)
+    # CORRECTION : On entoure la commande de quotes simples '...' pour éviter l'erreur de parsing YAML
+    - 'WARFILE=$(find . \( -name "*.war" -o -name "*.jar" \) -path "*/target/*" -type f | head -n 1)'
     - echo "Artefact trouvé : $WARFILE"
 
-    # Configuration de l'authentification Docker pour Kaniko
     - mkdir -p /kaniko/.docker
-    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
+    # On protège aussi cette ligne JSON avec des quotes simples
+    - 'echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json'
 
-    # Création dynamique du Dockerfile
-    # Note : Si c'est un WAR, on utilise Jetty. Si c'est un JAR (Spring Boot), on utilise OpenJDK.
+    # Attention à l'indentation ici : tout le texte doit être aligné SOUS le "if"
     - |
       if [[ "$WARFILE" == *.war ]]; then
         echo "FROM jetty:11.0-jre17" > Dockerfile
@@ -107,10 +108,7 @@ deploy-docker:
         echo "ADD $WARFILE app.jar" >> Dockerfile
         echo "ENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]" >> Dockerfile
       fi
-
-    # Construction et Push de l'image
     - /kaniko/executor --cleanup --registry-mirror docker.cluster.ensisa.uha.fr --context $CI_PROJECT_DIR --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
-
 # ============================
 # 5️⃣ RUN (KUBERNETES)
 # ============================
