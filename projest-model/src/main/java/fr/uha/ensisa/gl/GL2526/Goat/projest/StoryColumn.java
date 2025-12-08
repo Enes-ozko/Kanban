@@ -2,8 +2,7 @@
 package fr.uha.ensisa.gl.GL2526.Goat.projest;
 
 public enum StoryColumn {
-    BACKLOG("To do"),
-    IN_PROGRESS("In Progress"),
+    BACKLOG("BACKLOG"),
     DONE("Done");
 
     private final String displayName;

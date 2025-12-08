@@ -8,23 +8,20 @@ public class StoryColumnTest {
     @Test
     void testDisplayNames() {
         // Ces valeurs étaient déjà correctes par rapport à StoryColumn.java
-        assertEquals("To do", StoryColumn.BACKLOG.getDisplayName());
-        assertEquals("In Progress", StoryColumn.IN_PROGRESS.getDisplayName());
+        assertEquals("BACKLOG", StoryColumn.BACKLOG.getDisplayName());
         assertEquals("Done", StoryColumn.DONE.getDisplayName());
     }
 
     @Test
     void testIds() {
         assertEquals(0, StoryColumn.BACKLOG.getId());
-        assertEquals(1, StoryColumn.IN_PROGRESS.getId());
-        assertEquals(2, StoryColumn.DONE.getId());
+        assertEquals(1, StoryColumn.DONE.getId());
     }
 
     @Test
     void testFromId() {
         assertSame(StoryColumn.BACKLOG, StoryColumn.fromId(0));
-        assertSame(StoryColumn.IN_PROGRESS, StoryColumn.fromId(1));
-        assertSame(StoryColumn.DONE, StoryColumn.fromId(2));
+        assertSame(StoryColumn.DONE, StoryColumn.fromId(1));
     }
 
     @Test
@@ -40,6 +37,6 @@ public class StoryColumnTest {
 
     @Test
     void testEnumValuesCount() {
-        assertEquals(3, StoryColumn.values().length);
+        assertEquals(2, StoryColumn.values().length);
     }
 }
