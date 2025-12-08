@@ -81,6 +81,7 @@ public class BoardController {
                         (a, b) -> a,
                         LinkedHashMap::new));
 
+
         ModelAndView modelAndView = new ModelAndView("board");
         modelAndView.addObject("board", board);
         modelAndView.addObject("columnEntries", storiesByColumn.entrySet());
