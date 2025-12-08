@@ -90,33 +90,36 @@ deploy-docker:
     - if: '$CI_COMMIT_REF_NAME =~ /^release.*$/'
   script:
     - |
-      # 1. Trouver l'artefact
-      WARFILE=$(find . \( -name "*.war" -o -name "*.jar" \) -path "*/target/*" -type f | head -n 1 || true)
+      echo "=== DÉBUT DU DEBUG ==="
+      # 1. On liste tous les JAR disponibles pour vérifier qu'ils sont bien là
+      find . -name "*.jar"
+      
+      # 2. On cherche spécifiquement le JAR de l'application (projest-app)
+      # On exclut 'original-' (le jar sans dépendances) et on prend celui du module app
+      WARFILE=$(find projest-app/target -name "projest-app-*.jar" ! -name "original-*.jar" -type f | head -n 1)
       
       if [ -z "$WARFILE" ]; then
-        echo "ERREUR: Aucun fichier .war ou .jar trouvé !"
+        echo "❌ ERREUR CRITIQUE : Aucun JAR exécutable trouvé pour projest-app !"
         exit 1
       fi
       
-      echo "Artefact trouvé : $WARFILE"
+      echo "✅ Artefact sélectionné : $WARFILE"
       
-      # 2. Authentification Kaniko
+      # 3. Authentification
       mkdir -p /kaniko/.docker
       echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
       
-      # 3. Création du Dockerfile (CORRIGÉ avec WORKDIR)
-      if echo "$WARFILE" | grep -q "\.war$"; then
-        echo "FROM jetty:11.0-jre17" > Dockerfile
-        echo "EXPOSE 8080" >> Dockerfile
-        echo "ADD $WARFILE \${JETTY_BASE}/webapps/app.war" >> Dockerfile
-      else
-        echo "FROM eclipse-temurin:21-jre" > Dockerfile
-        echo "WORKDIR /app" >> Dockerfile
-        echo "EXPOSE 9091" >> Dockerfile
-        echo "COPY $WARFILE app.jar" >> Dockerfile
-        echo "ENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]" >> Dockerfile
-      fi
+      # 4. Génération du Dockerfile (Force brute)
+      echo "FROM eclipse-temurin:21-jre" > Dockerfile
+      echo "WORKDIR /app" >> Dockerfile
+      echo "EXPOSE 9091" >> Dockerfile
+      # On utilise le chemin relatif propre (ex: projest-app/target/app.jar)
+      echo "COPY $WARFILE app.jar" >> Dockerfile
+      echo "ENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]" >> Dockerfile
       
-      # 4. Build & Push
+      echo "=== CONTENU DU DOCKERFILE GÉNÉRÉ ==="
+      cat Dockerfile
+      echo "===================================="
+      
+      # 5. Build
       /kaniko/executor --cleanup --registry-mirror docker.cluster.ensisa.uha.fr --context $CI_PROJECT_DIR --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
-
