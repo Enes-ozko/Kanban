@@ -58,7 +58,7 @@ integration-test:
     reports:
       junit:
         - "**/target/failsafe-reports/TEST-*.xml"
-    # IMPORTANTE MODIFICATION : On sauvegarde le binaire pour le stage suivant
+    # On sauvegarde le binaire pour le stage suivant
     paths:
       - "**/target/*.jar"
       - "**/target/*.war"
@@ -86,7 +86,8 @@ deploy-docker:
       artifacts: true
   rules:
     - if: '$CI_COMMIT_REF_NAME == "master"'
-    - if: ion.*$/'
+    # CORRECTION SYNTAXE ICI
+    - if: '$CI_COMMIT_REF_NAME =~ /^release.*$/'
   script:
     - |
       # 1. Trouver l'artefact
@@ -110,14 +111,15 @@ deploy-docker:
         echo "ADD $WARFILE \${JETTY_BASE}/webapps/app.war" >> Dockerfile
       else
         echo "FROM eclipse-temurin:21-jre" > Dockerfile
-        echo "WORKDIR /app" >> Dockerfile  # <-- AJOUT IMPORTANT
+        echo "WORKDIR /app" >> Dockerfile
         echo "EXPOSE 9091" >> Dockerfile
-        echo "COPY $WARFILE app.jar" >> Dockerfile # <-- COPY est plus sûr que ADD ici
+        echo "COPY $WARFILE app.jar" >> Dockerfile
         echo "ENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]" >> Dockerfile
       fi
       
       # 4. Build & Push
       /kaniko/executor --cleanup --registry-mirror docker.cluster.ensisa.uha.fr --context $CI_PROJECT_DIR --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
+
 # ============================
 # 5️⃣ RUN (KUBERNETES)
 # ============================
@@ -126,7 +128,8 @@ deploy_staging:
   environment:
     name: staging
   rules:
-    - if: '$CI_COMMIT_REF_NAME =~ /^release\/.*$/'
+    # CORRECTION : Suppression du slash \/ pour accepter "release" tout court
+    - if: '$CI_COMMIT_REF_NAME =~ /^release.*$/'
   before_script:
     - kubectl config set-cluster ensisa --server="$K8S_API_URL" --insecure-skip-tls-verify=true
     - kubectl config set-credentials deployer --token="$K8S_DEPLOY_TOKEN"
