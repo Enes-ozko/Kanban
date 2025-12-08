@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="fr.uha.ensisa.gl.GL2526.Goat.projest.StoryTest" time="0.02" tests="5" errors="0" skipped="0" failures="0">
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="fr.uha.ensisa.gl.GL2526.Goat.projest.StoryTest" time="0.011" tests="5" errors="0" skipped="0" failures="0">
   <properties>
     <property name="java.specification.version" value="21"/>
     <property name="sun.jnu.encoding" value="UTF-8"/>
@@ -12,7 +12,7 @@
     <property name="sun.java.launcher" value="SUN_STANDARD"/>
     <property name="user.country" value="FR"/>
     <property name="sun.boot.library.path" value="/opt/homebrew/Cellar/openjdk@21/21.0.8/libexec/openjdk.jdk/Contents/Home/lib"/>
-    <property name="sun.java.command" value="/Users/enesozkosar/Desktop/gl2526-goat/projest-model/target/surefire/surefirebooter-20251208184503522_3.jar /Users/enesozkosar/Desktop/gl2526-goat/projest-model/target/surefire 2025-12-08T18-45-03_485-jvmRun1 surefire-20251208184503522_1tmp surefire_0-20251208184503522_2tmp"/>
+    <property name="sun.java.command" value="/Users/enesozkosar/Desktop/gl2526-goat/projest-model/target/surefire/surefirebooter-20251208194039060_3.jar /Users/enesozkosar/Desktop/gl2526-goat/projest-model/target/surefire 2025-12-08T19-40-39_019-jvmRun1 surefire-20251208194039060_1tmp surefire_0-20251208194039060_2tmp"/>
     <property name="jdk.debug" value="release"/>
     <property name="surefire.test.class.path" value="/Users/enesozkosar/Desktop/gl2526-goat/projest-model/target/test-classes:/Users/enesozkosar/Desktop/gl2526-goat/projest-model/target/classes:/Users/enesozkosar/.m2/repository/org/junit/jupiter/junit-jupiter-engine/5.10.3/junit-jupiter-engine-5.10.3.jar:/Users/enesozkosar/.m2/repository/org/junit/platform/junit-platform-engine/1.10.1/junit-platform-engine-1.10.1.jar:/Users/enesozkosar/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/Users/enesozkosar/.m2/repository/org/junit/platform/junit-platform-commons/1.10.1/junit-platform-commons-1.10.1.jar:/Users/enesozkosar/.m2/repository/org/junit/jupiter/junit-jupiter-api/5.10.1/junit-jupiter-api-5.10.1.jar:/Users/enesozkosar/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:"/>
     <property name="sun.cpu.endian" value="little"/>
@@ -28,7 +28,7 @@
     <property name="java.specification.name" value="Java Platform API Specification"/>
     <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
     <property name="apple.awt.application.name" value="ForkedBooter"/>
-    <property name="surefire.real.class.path" value="/Users/enesozkosar/Desktop/gl2526-goat/projest-model/target/surefire/surefirebooter-20251208184503522_3.jar"/>
+    <property name="surefire.real.class.path" value="/Users/enesozkosar/Desktop/gl2526-goat/projest-model/target/surefire/surefirebooter-20251208194039060_3.jar"/>
     <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
     <property name="java.runtime.version" value="21.0.8"/>
     <property name="user.name" value="enesozkosar"/>
@@ -55,9 +55,9 @@
     <property name="sun.io.unicode.encoding" value="UnicodeBig"/>
     <property name="java.class.version" value="65.0"/>
   </properties>
-  <testcase name="testConstructorWithoutColumn" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.StoryTest" time="0.003"/>
-  <testcase name="testDefaultConstructorAndSetters" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.StoryTest" time="0.005"/>
+  <testcase name="testConstructorWithoutColumn" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.StoryTest" time="0.002"/>
+  <testcase name="testDefaultConstructorAndSetters" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.StoryTest" time="0.001"/>
   <testcase name="testFullConstructor" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.StoryTest" time="0.001"/>
-  <testcase name="testSetColumnNullDefaultsToBacklog" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.StoryTest" time="0.001"/>
-  <testcase name="testNullColumnDefaultsToBacklogInConstructor" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.StoryTest" time="0.002"/>
+  <testcase name="testSetColumnNullDefaultsToBacklog" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.StoryTest" time="0.0"/>
+  <testcase name="testNullColumnDefaultsToBacklogInConstructor" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.StoryTest" time="0.0"/>
 </testsuite>

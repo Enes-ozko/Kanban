@@ -12,7 +12,7 @@ import org.springframework.web.servlet.view.RedirectView;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
-
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.Collection;
 import java.util.Comparator;
 
@@ -144,42 +144,43 @@ import java.util.Comparator;
     @PostMapping(&quot;/{columnId}/delete&quot;)
     public RedirectView deleteColumn(
             @PathVariable(&quot;boardId&quot;) long boardId,
-            @PathVariable(&quot;columnId&quot;) long columnId) {
+            @PathVariable(&quot;columnId&quot;) long columnId,
+            RedirectAttributes redirectAttributes) { // &lt;--- AJOUTER CECI
 
-<span class="fc" id="L149">        BoardColumn columnToDelete = repoFactory.getBoardColumnRepo().find(columnId);</span>
+<span class="fc" id="L150">        BoardColumn columnToDelete = repoFactory.getBoardColumnRepo().find(columnId);</span>
 
         // 1. Vérifications de base
-<span class="pc bpc" id="L152" title="2 of 4 branches missed.">        if (columnToDelete == null || columnToDelete.getBoardId() != boardId) {</span>
-<span class="nc" id="L153">            return new RedirectView(&quot;/boards/&quot; + boardId);</span>
+<span class="pc bpc" id="L153" title="2 of 4 branches missed.">        if (columnToDelete == null || columnToDelete.getBoardId() != boardId) {</span>
+<span class="nc" id="L154">            return new RedirectView(&quot;/boards/&quot; + boardId);</span>
         }
 
-        // --- NOUVEAU: VÉRIFICATION DU CONTENU DE LA COLONNE ---
-        // Nécessite la méthode countByColumnId dans votre StoryRepo
+        // --- RÈGLE MÉTIER : VÉRIFICATION DU CONTENU DE LA COLONNE ---
 <span class="fc" id="L158">        long storyCount = repoFactory.getStoryRepo().countByColumnId(columnId);</span>
 
 <span class="fc bfc" id="L160" title="All 2 branches covered.">        if (storyCount &gt; 0) {</span>
-            // La colonne contient des stories, on bloque la suppression.
-            // On redirige sans supprimer, ce qui laisse la colonne intacte.
-<span class="fc" id="L163">            System.err.println(&quot;ERREUR: Impossible de supprimer la colonne car elle contient &quot; + storyCount + &quot; stories.&quot;);</span>
-<span class="fc" id="L164">            return new RedirectView(&quot;/boards/&quot; + boardId);</span>
+            // AJOUT DU MESSAGE D'ERREUR EN ANGLAIS COMME DEMANDÉ
+<span class="fc" id="L162">            redirectAttributes.addFlashAttribute(&quot;error_message&quot;,</span>
+<span class="fc" id="L163">                    &quot;Cannot delete column '&quot; + columnToDelete.getName() + &quot;'. It contains &quot; + storyCount + &quot; stories.&quot;);</span>
+
+<span class="fc" id="L165">            return new RedirectView(&quot;/boards/&quot; + boardId);</span>
         }
-        // --- FIN NOUVEAU ---
+        // ----------------------------------------------------
 
-<span class="fc" id="L168">        int deletedPosition = columnToDelete.getPosition();</span>
+<span class="fc" id="L169">        int deletedPosition = columnToDelete.getPosition();</span>
 
-        // 2. Suppression et décalage des positions (logique inchangée)
-<span class="fc" id="L171">        repoFactory.getBoardColumnRepo().remove(columnId);</span>
+        // 2. Suppression et décalage des positions
+<span class="fc" id="L172">        repoFactory.getBoardColumnRepo().remove(columnId);</span>
 
-<span class="fc" id="L173">        Collection&lt;BoardColumn&gt; allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);</span>
+<span class="fc" id="L174">        Collection&lt;BoardColumn&gt; allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);</span>
 
-<span class="fc" id="L175">        allColumns.stream()</span>
-<span class="fc bfc" id="L176" title="All 2 branches covered.">                .filter(col -&gt; col.getPosition() &gt; deletedPosition)</span>
-<span class="fc" id="L177">                .forEach(col -&gt; {</span>
-<span class="fc" id="L178">                    col.setPosition(col.getPosition() - 1);</span>
-<span class="fc" id="L179">                    repoFactory.getBoardColumnRepo().persist(col);</span>
-<span class="fc" id="L180">                });</span>
+<span class="fc" id="L176">        allColumns.stream()</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">                .filter(col -&gt; col.getPosition() &gt; deletedPosition)</span>
+<span class="fc" id="L178">                .forEach(col -&gt; {</span>
+<span class="fc" id="L179">                    col.setPosition(col.getPosition() - 1);</span>
+<span class="fc" id="L180">                    repoFactory.getBoardColumnRepo().persist(col);</span>
+<span class="fc" id="L181">                });</span>
 
-<span class="fc" id="L182">        return new RedirectView(&quot;/boards/&quot; + boardId);</span>
+<span class="fc" id="L183">        return new RedirectView(&quot;/boards/&quot; + boardId);</span>
     }
     @PostMapping(&quot;/{columnId}/edit&quot;)
     public RedirectView editColumn(
@@ -188,44 +189,47 @@ import java.util.Comparator;
             @RequestParam(&quot;name&quot;) String newName,
             @RequestParam(value = &quot;maxStories&quot;, defaultValue = &quot;0&quot;) int newMaxStories) {
 
-<span class="fc" id="L191">        BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId);</span>
+<span class="fc" id="L192">        BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId);</span>
 
 
-<span class="pc bpc" id="L194" title="1 of 4 branches missed.">        if (columnToEdit == null || columnToEdit.getBoardId() != boardId) {</span>
+<span class="pc bpc" id="L195" title="1 of 4 branches missed.">        if (columnToEdit == null || columnToEdit.getBoardId() != boardId) {</span>
 
-<span class="fc" id="L196">            return new RedirectView(&quot;/boards/&quot; + boardId);</span>
+<span class="fc" id="L197">            return new RedirectView(&quot;/boards/&quot; + boardId);</span>
         }
 
 
-<span class="pc bpc" id="L200" title="2 of 4 branches missed.">        if (newName == null || newName.isBlank()) {</span>
+<span class="pc bpc" id="L201" title="2 of 4 branches missed.">        if (newName == null || newName.isBlank()) {</span>
 
-<span class="nc" id="L202">            return new RedirectView(&quot;/boards/&quot; + boardId);</span>
+<span class="nc" id="L203">            return new RedirectView(&quot;/boards/&quot; + boardId);</span>
         }
 
 
-<span class="fc" id="L206">        columnToEdit.setName(newName.trim());</span>
-<span class="fc" id="L207">        columnToEdit.setMaxStories(newMaxStories);</span>
+<span class="fc" id="L207">        columnToEdit.setName(newName.trim());</span>
+<span class="fc" id="L208">        columnToEdit.setMaxStories(newMaxStories);</span>
 
 
-<span class="fc" id="L210">        repoFactory.getBoardColumnRepo().persist(columnToEdit);</span>
+<span class="fc" id="L211">        repoFactory.getBoardColumnRepo().persist(columnToEdit);</span>
 
-<span class="fc" id="L212">        return new RedirectView(&quot;/boards/&quot; + boardId);</span>
+<span class="fc" id="L213">        return new RedirectView(&quot;/boards/&quot; + boardId);</span>
     }
     @GetMapping(&quot;/edit/{columnId}&quot;)
     public ModelAndView showEditForm(
             @PathVariable(&quot;boardId&quot;) long boardId,
             @PathVariable(&quot;columnId&quot;) long columnId) {
 
-<span class="fc" id="L219">        BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId);</span>
+<span class="fc" id="L220">        BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId);</span>
 
-<span class="pc bpc" id="L221" title="1 of 4 branches missed.">        if (columnToEdit == null || columnToEdit.getBoardId() != boardId) {</span>
-<span class="fc" id="L222">            return new ModelAndView(new RedirectView(&quot;/boards/&quot; + boardId));</span>
+<span class="pc bpc" id="L222" title="1 of 4 branches missed.">        if (columnToEdit == null || columnToEdit.getBoardId() != boardId) {</span>
+<span class="fc" id="L223">            return new ModelAndView(new RedirectView(&quot;/boards/&quot; + boardId));</span>
         }
 
-<span class="fc" id="L225">        ModelAndView mav = new ModelAndView(&quot;column-edit&quot;);</span>
-<span class="fc" id="L226">        mav.addObject(&quot;boardId&quot;, boardId);</span>
-<span class="fc" id="L227">        mav.addObject(&quot;column&quot;, columnToEdit);</span>
-<span class="fc" id="L228">        return mav;</span>
+<span class="fc" id="L226">        ModelAndView mav = new ModelAndView(&quot;column-edit&quot;);</span>
+<span class="fc" id="L227">        mav.addObject(&quot;boardId&quot;, boardId);</span>
+<span class="fc" id="L228">        mav.addObject(&quot;column&quot;, columnToEdit);</span>
+<span class="fc" id="L229">        return mav;</span>
     }
 }
+
+
+
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

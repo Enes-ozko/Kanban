@@ -9,7 +9,8 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.view.RedirectView;
-
+import org.springframework.web.servlet.mvc.support.RedirectAttributes; // Ajoutez l'import
+import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.BoardColumnRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
@@ -26,6 +27,8 @@ public class BoardColumnControllerTest {
 
     @Mock
     private RepoFactory mockRepoFactory;
+
+
 
     @Mock
     private BoardColumnRepo mockColumnRepo;
@@ -138,11 +141,14 @@ public class BoardColumnControllerTest {
     void deleteColumn_should_remove_column_and_shift_subsequent_positions() {
         final long COLUMN_ID_TO_DELETE = col2.getId(); // On supprime 'Doing' (Pos 2)
 
+        // AJOUT DE L'ARGUMENT MANQUANT
+        RedirectAttributes redirectAttributes = new RedirectAttributesModelMap(); // Le mock
+
         when(mockColumnRepo.find(COLUMN_ID_TO_DELETE)).thenReturn(col2);
-        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col3)); // Après suppression, il ne reste que 1 et 3
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col3));
 
-        sut.deleteColumn(TEST_BOARD_ID, COLUMN_ID_TO_DELETE);
-
+        // CORRECTION DE L'APPEL
+        sut.deleteColumn(TEST_BOARD_ID, COLUMN_ID_TO_DELETE, redirectAttributes); // <-- 3 arguments passés
         verify(mockColumnRepo, times(1)).remove(COLUMN_ID_TO_DELETE);
 
 
@@ -219,18 +225,26 @@ public class BoardColumnControllerTest {
     void deleteColumn_should_fail_if_stories_exist() {
         final long COLUMN_ID_TO_DELETE = col2.getId();
 
+        // CRÉER UN MOCK POUR LE PARAMÈTRE MANQUANT
+        RedirectAttributes redirectAttributes = new RedirectAttributesModelMap(); // Utiliser l'implémentation de test de Spring
+
         // 1. Simuler l'existence de la colonne
         when(mockColumnRepo.find(COLUMN_ID_TO_DELETE)).thenReturn(col2);
 
         // 2. Simuler que StoryRepo compte 2 stories (BLOCAGE)
         when(mockStoryRepo.countByColumnId(COLUMN_ID_TO_DELETE)).thenReturn(2L);
 
-        RedirectView result = sut.deleteColumn(TEST_BOARD_ID, COLUMN_ID_TO_DELETE);
+        // APPEL CORRIGÉ (3 arguments)
+        RedirectView result = sut.deleteColumn(TEST_BOARD_ID, COLUMN_ID_TO_DELETE, redirectAttributes);
 
-        // Vérifier la redirection
+        // Vérification de la redirection
         assertEquals("/boards/" + TEST_BOARD_ID, result.getUrl(), "Doit rediriger vers la page du board après l'échec.");
 
-        // Vérifier que ni remove ni persist n'ont été appelés (le test clé)
+        // VÉRIFICATION SUPPLÉMENTAIRE : Le message d'erreur est bien ajouté au flash
+        String expectedError = "Cannot delete column 'Doing'. It contains 2 stories."; // Col2 est "Doing"
+        assertEquals(expectedError, redirectAttributes.getFlashAttributes().get("error_message"), "Le message d'erreur Flash doit être présent.");
+
+        // Vérifier que ni remove ni persist n'ont été appelés
         verify(mockColumnRepo, never()).remove(anyLong());
         verify(mockColumnRepo, never()).persist(any(BoardColumn.class));
     }
@@ -239,6 +253,9 @@ public class BoardColumnControllerTest {
     @DisplayName("UT_17: Suppression doit réussir si la colonne est vide")
     void deleteColumn_should_succeed_if_no_stories_exist() {
         final long COLUMN_ID_TO_DELETE = col2.getId();
+
+        // AJOUT DE L'ARGUMENT MANQUANT
+        RedirectAttributes redirectAttributes = new RedirectAttributesModelMap(); // Le mock
 
         // 1. Simuler l'existence de la colonne et qu'elle sera supprimée
         when(mockColumnRepo.find(COLUMN_ID_TO_DELETE)).thenReturn(col2);
@@ -249,7 +266,8 @@ public class BoardColumnControllerTest {
         // 3. Simuler le contenu du board APRES suppression (pour tester le décalage)
         when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col3));
 
-        sut.deleteColumn(TEST_BOARD_ID, COLUMN_ID_TO_DELETE);
+        // CORRECTION DE L'APPEL
+        sut.deleteColumn(TEST_BOARD_ID, COLUMN_ID_TO_DELETE, redirectAttributes); // <-- 3 arguments passés
 
         // Vérifier que la suppression a été appelée
         verify(mockColumnRepo, times(1)).remove(COLUMN_ID_TO_DELETE);

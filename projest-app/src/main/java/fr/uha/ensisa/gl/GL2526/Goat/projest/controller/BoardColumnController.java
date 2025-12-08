@@ -12,7 +12,7 @@ import org.springframework.web.servlet.view.RedirectView;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
-
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.Collection;
 import java.util.Comparator;
 
@@ -144,7 +144,8 @@ public class BoardColumnController {
     @PostMapping("/{columnId}/delete")
     public RedirectView deleteColumn(
             @PathVariable("boardId") long boardId,
-            @PathVariable("columnId") long columnId) {
+            @PathVariable("columnId") long columnId,
+            RedirectAttributes redirectAttributes) { // <--- AJOUTER CECI
 
         BoardColumn columnToDelete = repoFactory.getBoardColumnRepo().find(columnId);
 
@@ -153,21 +154,21 @@ public class BoardColumnController {
             return new RedirectView("/boards/" + boardId);
         }
 
-        // --- NOUVEAU: VÉRIFICATION DU CONTENU DE LA COLONNE ---
-        // Nécessite la méthode countByColumnId dans votre StoryRepo
+        // --- RÈGLE MÉTIER : VÉRIFICATION DU CONTENU DE LA COLONNE ---
         long storyCount = repoFactory.getStoryRepo().countByColumnId(columnId);
 
         if (storyCount > 0) {
-            // La colonne contient des stories, on bloque la suppression.
-            // On redirige sans supprimer, ce qui laisse la colonne intacte.
-            System.err.println("ERREUR: Impossible de supprimer la colonne car elle contient " + storyCount + " stories.");
+            // AJOUT DU MESSAGE D'ERREUR EN ANGLAIS COMME DEMANDÉ
+            redirectAttributes.addFlashAttribute("error_message",
+                    "Cannot delete column '" + columnToDelete.getName() + "'. It contains " + storyCount + " stories.");
+
             return new RedirectView("/boards/" + boardId);
         }
-        // --- FIN NOUVEAU ---
+        // ----------------------------------------------------
 
         int deletedPosition = columnToDelete.getPosition();
 
-        // 2. Suppression et décalage des positions (logique inchangée)
+        // 2. Suppression et décalage des positions
         repoFactory.getBoardColumnRepo().remove(columnId);
 
         Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
@@ -228,3 +229,6 @@ public class BoardColumnController {
         return mav;
     }
 }
+
+
+

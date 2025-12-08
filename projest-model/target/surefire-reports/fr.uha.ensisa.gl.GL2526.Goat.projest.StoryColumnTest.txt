@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumnTest
 -------------------------------------------------------------------------------
-Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumnTest
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumnTest
