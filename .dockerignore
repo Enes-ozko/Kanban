@@ -1,0 +1,58 @@
+# Maven
+target/
+**/target/
+.mvn/
+.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.classpath
+.project
+.settings/
+bin/
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# Documentation
+*.md
+README*
+LICENSE*
+CHANGELOG*
+
+# Docker
+Dockerfile*
+.dockerignore
+docker-compose*.yml
+
+# Test reports
+**/test-results/
+**/jacoco.exec
+**/pit-reports/
+**/spotbugsXml.xml
+
+# OS
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.bak
+*.cache
+
+
+
+
