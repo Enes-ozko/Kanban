@@ -64,7 +64,7 @@ integration-test:
 static-analysis:
   stage: test
   script:
-    - mvn $MAVEN_CLI_OPTS install -DskipTests spotbugs:spotbugs
+    - mvn $MAVEN_CLI_OPTS -DskipTests spotbugs:spotbugs
   artifacts:
     paths:
       - "**/target/spotbugsXml.xml"
