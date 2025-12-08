@@ -125,12 +125,15 @@ deploy-docker:
 # ============================
 deploy_staging:
   stage: run
+  # CORRECTION : On utilise une image qui contient kubectl
+  image: bitnami/kubectl:latest
   environment:
     name: staging
   rules:
-    # CORRECTION : Suppression du slash \/ pour accepter "release" tout court
+    # Rappel : on a enlevé le slash pour accepter "release" tout court
     - if: '$CI_COMMIT_REF_NAME =~ /^release.*$/'
   before_script:
+    # Pas besoin de réinstaller kubectl, il est dans l'image. On configure juste l'accès.
     - kubectl config set-cluster ensisa --server="$K8S_API_URL" --insecure-skip-tls-verify=true
     - kubectl config set-credentials deployer --token="$K8S_DEPLOY_TOKEN"
     - kubectl config set-context ensisa --cluster=ensisa --namespace=default --user=deployer
@@ -141,6 +144,8 @@ deploy_staging:
 
 deploy_production:
   stage: run
+  # CORRECTION : Idem ici
+  image: bitnami/kubectl:latest
   environment:
     name: production
   only:
@@ -152,4 +157,4 @@ deploy_production:
     - kubectl config set-context ensisa --cluster=ensisa --namespace=default --user=deployer
     - kubectl config use-context ensisa
   script:
-    - kubectl set image deployment/projest-app projest-app="$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
+    - kubectl set image deployment/projest-app projest-app="$CI_REGISTRY_IMAGE:latest"
