@@ -13,7 +13,7 @@ import org.springframework.web.servlet.view.RedirectView;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.BoardColumnRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
-
+import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
 import java.util.Arrays;
 import java.util.Collections;
 
@@ -30,6 +30,9 @@ public class BoardColumnControllerTest {
     @Mock
     private BoardColumnRepo mockColumnRepo;
 
+    @Mock
+    private StoryRepo mockStoryRepo;
+
     @InjectMocks
     private BoardColumnController sut;
 
@@ -41,7 +44,7 @@ public class BoardColumnControllerTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
         when(mockRepoFactory.getBoardColumnRepo()).thenReturn(mockColumnRepo);
-
+        when(mockRepoFactory.getStoryRepo()).thenReturn(mockStoryRepo);
         col1.setId(1L);
         col2.setId(2L);
         col3.setId(3L);
@@ -53,22 +56,25 @@ public class BoardColumnControllerTest {
 
 
     @Test
-    @DisplayName("UT_01: Create doit insérer en avant-dernière position et décaler la dernière")
-    void create_should_insert_in_penultimate_position_and_shift_last() {
+    @DisplayName("UT_01: Create doit insérer la nouvelle colonne AVANT la colonne 'Done' et décaler Done")
+    void create_should_insert_before_done_and_shift_done() {
+        // État initial : col1 (To Do: 1), col2 (Doing: 2), col3 (Done: 3)
         when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col2, col3));
 
-        final String newName = "New Middle";
+        final String newName = "In Review"; // Devrait être inséré à la position 3, décalant Done à 4
 
-        sut.create(TEST_BOARD_ID, newName, 0); // Devrait être inséré à la position 3
+        sut.create(TEST_BOARD_ID, newName, 0);
 
+        // 1. Vérification du décalage : col3 ("Done", ancienne pos 3) doit être décalée à pos 4
         verify(mockColumnRepo).persist(col3);
-        assertEquals(4, col3.getPosition(), "L'ancienne dernière colonne doit être décalée à la position 4.");
+        assertEquals(4, col3.getPosition(), "La colonne 'Done' doit être décalée à la position 4.");
 
+        // 2. Vérification de la nouvelle colonne
         ArgumentCaptor<BoardColumn> columnCaptor = ArgumentCaptor.forClass(BoardColumn.class);
         verify(mockColumnRepo, times(2)).persist(columnCaptor.capture()); // 2 appels (1 pour col3, 1 pour la nouvelle)
 
         BoardColumn newCol = columnCaptor.getValue();
-        assertEquals(3, newCol.getPosition(), "La nouvelle colonne doit être insérée à la position 3.");
+        assertEquals(3, newCol.getPosition(), "La nouvelle colonne ('In Review') doit être insérée à la position 3 (avant Done).");
     }
 
     @Test
@@ -207,5 +213,49 @@ public class BoardColumnControllerTest {
         assertEquals("/boards/" + TEST_BOARD_ID, redirectView.getUrl(), "Doit rediriger vers la page du board si la colonne n'est pas trouvée.");
 
         verify(mockColumnRepo, never()).findByBoardId(anyLong());
+    }
+    @Test
+    @DisplayName("UT_16: Suppression doit échouer et rediriger si la colonne contient des stories")
+    void deleteColumn_should_fail_if_stories_exist() {
+        final long COLUMN_ID_TO_DELETE = col2.getId();
+
+        // 1. Simuler l'existence de la colonne
+        when(mockColumnRepo.find(COLUMN_ID_TO_DELETE)).thenReturn(col2);
+
+        // 2. Simuler que StoryRepo compte 2 stories (BLOCAGE)
+        when(mockStoryRepo.countByColumnId(COLUMN_ID_TO_DELETE)).thenReturn(2L);
+
+        RedirectView result = sut.deleteColumn(TEST_BOARD_ID, COLUMN_ID_TO_DELETE);
+
+        // Vérifier la redirection
+        assertEquals("/boards/" + TEST_BOARD_ID, result.getUrl(), "Doit rediriger vers la page du board après l'échec.");
+
+        // Vérifier que ni remove ni persist n'ont été appelés (le test clé)
+        verify(mockColumnRepo, never()).remove(anyLong());
+        verify(mockColumnRepo, never()).persist(any(BoardColumn.class));
+    }
+
+    @Test
+    @DisplayName("UT_17: Suppression doit réussir si la colonne est vide")
+    void deleteColumn_should_succeed_if_no_stories_exist() {
+        final long COLUMN_ID_TO_DELETE = col2.getId();
+
+        // 1. Simuler l'existence de la colonne et qu'elle sera supprimée
+        when(mockColumnRepo.find(COLUMN_ID_TO_DELETE)).thenReturn(col2);
+
+        // 2. Simuler que StoryRepo compte 0 story (AUTORISÉ)
+        when(mockStoryRepo.countByColumnId(COLUMN_ID_TO_DELETE)).thenReturn(0L);
+
+        // 3. Simuler le contenu du board APRES suppression (pour tester le décalage)
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col3));
+
+        sut.deleteColumn(TEST_BOARD_ID, COLUMN_ID_TO_DELETE);
+
+        // Vérifier que la suppression a été appelée
+        verify(mockColumnRepo, times(1)).remove(COLUMN_ID_TO_DELETE);
+
+        // Vérifier le décalage (col3 doit être persistée après décalage)
+        verify(mockColumnRepo, times(1)).persist(col3);
+        assertEquals(2, col3.getPosition(), "La colonne 3 doit passer à la position 2 (décalage).");
     }
 }

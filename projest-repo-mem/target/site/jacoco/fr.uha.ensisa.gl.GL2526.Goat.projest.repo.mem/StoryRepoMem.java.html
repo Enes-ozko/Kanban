@@ -42,6 +42,12 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
     public long count() {
 <span class="fc" id="L43">        return store.size();</span>
     }
+
+    public long countByColumnId(long columnId) {
+<span class="nc" id="L47">        return store.values().stream()</span>
+<span class="nc bnc" id="L48" title="All 2 branches missed.">                .filter(story -&gt; story.getColumnId() == columnId)</span>
+<span class="nc" id="L49">                .count();</span>
+    }
 }
 
 
