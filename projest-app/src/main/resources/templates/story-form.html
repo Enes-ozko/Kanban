@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title th:text="${story != null} ? 'Edit ' + ${story.name} : 'Create Story'">Story Form</title>
     <style>
-        /* Reprise du style de column-edit.html pour l'harmonisation */
+
         :root {
             --bg: #050816;
             --accent: #6366f1;
@@ -146,17 +146,6 @@
                        required
                        placeholder="e.g. Fix login bug on Safari"
                        autofocus>
-            </div>
-
-            <div class="form-group">
-                <label for="column">Column</label>
-                <select id="column" name="column">
-                    <option th:each="col : ${columns}"
-                            th:value="${col.id}"
-                            th:text="${col.name}"
-                            th:selected="${story != null} ? (${col.id} == ${story.columnId}) : false">
-                    </option>
-                </select>
             </div>
 
             <div class="actions">

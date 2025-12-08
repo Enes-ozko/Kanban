@@ -49,12 +49,11 @@ public class StoryController {
             return mav;
         }
 
-        // New stories always go to backlog at the top (position = 0)
-        // Find backlog column - create default columns if needed
+
         Collection<BoardColumn> columnsCollection = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
         List<BoardColumn> columns = columnsCollection.stream().collect(Collectors.toList());
         if (columns.isEmpty()) {
-            // Create default columns (including BACKLOG) if they don't exist
+
             int position = 1;
             for (fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumn staticColumn : fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumn.values()) {
                 BoardColumn column = new BoardColumn(boardId, staticColumn.getDisplayName(), position++, 0);
@@ -91,7 +90,7 @@ public class StoryController {
             }
         }
 
-        // Shift existing stories in backlog down by 1 to make room at the top
+
         repoFactory.getStoryRepo().findAll().stream()
                 .filter(s -> s.getBoardId() == boardId && s.getColumnId() == backlogColumnId)
                 .forEach(s -> {
@@ -99,7 +98,7 @@ public class StoryController {
                     repoFactory.getStoryRepo().persist(s);
                 });
 
-        // Create new story at position 0 (top of backlog)
+
         Story story = new Story(boardId, name.trim(), backlogColumnId, 0);
         repoFactory.getStoryRepo().persist(story);
 
@@ -192,7 +191,7 @@ public class StoryController {
         boolean isMovingToDifferentColumn = (oldColumnId != columnId);
 
         if (isMovingToDifferentColumn) {
-            // Moving to another column: place at bottom (highest position + 1)
+
             int maxPosition = repoFactory.getStoryRepo().findAll().stream()
                     .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId)
                     .mapToInt(Story::getPosition)
@@ -200,7 +199,7 @@ public class StoryController {
                     .orElse(-1);
             story.setPosition(maxPosition + 1);
             
-            // Remove from old column and shift remaining stories up
+
             repoFactory.getStoryRepo().findAll().stream()
                     .filter(s -> s.getBoardId() == boardId && s.getColumnId() == oldColumnId && s.getPosition() > oldPosition)
                     .forEach(s -> {
@@ -208,14 +207,14 @@ public class StoryController {
                         repoFactory.getStoryRepo().persist(s);
                     });
         } else {
-            // Moving within same column: reorder based on position parameter
+
             if (position != null) {
                 int targetPosition = position;
                 
                 if (targetPosition != oldPosition) {
-                    // Shift stories to make room
+
                     if (targetPosition < oldPosition) {
-                        // Moving up: shift stories down
+
                         repoFactory.getStoryRepo().findAll().stream()
                                 .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId 
                                         && s.getId() != storyId 

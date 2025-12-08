@@ -60,9 +60,7 @@ integration-test:
       junit:
         - "**/target/failsafe-reports/TEST-*.xml"
 
-# ============================
-# 4️⃣ STATIC ANALYSIS (OPTIONAL)
-# ============================
+
 static-analysis:
   stage: test
   script:
@@ -71,9 +69,7 @@ static-analysis:
     paths:
       - "**/target/spotbugsXml.xml"
 
-# ============================
-# 5️⃣ DOCKER IMAGE FOR RELEASE BRANCHES → STAGING
-# ============================
+
 docker_release:
   stage: deploy
   image: docker:24.0
@@ -88,9 +84,7 @@ docker_release:
   needs:
     - integration-test
 
-# ============================
-# 6️⃣ DOCKER IMAGE FOR MASTER → PRODUCTION
-# ============================
+
 docker_master:
   stage: deploy
   image: docker:24.0
@@ -105,9 +99,7 @@ docker_master:
   needs:
     - integration-test
 
-# ============================
-# 7️⃣ AUTO DEPLOY TO STAGING (RELEASE/*)
-# ============================
+
 deploy_staging:
   stage: run
   environment:
@@ -122,9 +114,7 @@ deploy_staging:
   script:
     - kubectl set image deployment/projest-app projest-app="$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
 
-# ============================
-# 8️⃣ MANUAL DEPLOY TO PRODUCTION (MASTER)
-# ============================
+
 deploy_production:
   stage: run
   environment:
