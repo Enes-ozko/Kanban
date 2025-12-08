@@ -86,37 +86,37 @@ deploy-docker:
       artifacts: true
   rules:
     - if: '$CI_COMMIT_REF_NAME == "master"'
-    - if: '$CI_COMMIT_REF_NAME =~ /^release.*$/'
+    - if: ion.*$/'
   script:
     - |
       # 1. Trouver l'artefact
-      # L'ajout de "|| true" empêche l'erreur 141 (SIGPIPE) si find trouve trop de fichiers
       WARFILE=$(find . \( -name "*.war" -o -name "*.jar" \) -path "*/target/*" -type f | head -n 1 || true)
       
       if [ -z "$WARFILE" ]; then
-        echo "ERREUR: Aucun fichier .war ou .jar trouvé dans target/ !"
+        echo "ERREUR: Aucun fichier .war ou .jar trouvé !"
         exit 1
       fi
       
       echo "Artefact trouvé : $WARFILE"
-
-      # 2. Configurer l'authentification Kaniko
+      
+      # 2. Authentification Kaniko
       mkdir -p /kaniko/.docker
       echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
-
-      # 3. Créer le Dockerfile dynamiquement (Syntaxe compatible sh/ash)
+      
+      # 3. Création du Dockerfile (CORRIGÉ avec WORKDIR)
       if echo "$WARFILE" | grep -q "\.war$"; then
         echo "FROM jetty:11.0-jre17" > Dockerfile
         echo "EXPOSE 8080" >> Dockerfile
         echo "ADD $WARFILE \${JETTY_BASE}/webapps/app.war" >> Dockerfile
       else
         echo "FROM eclipse-temurin:21-jre" > Dockerfile
+        echo "WORKDIR /app" >> Dockerfile  # <-- AJOUT IMPORTANT
         echo "EXPOSE 9091" >> Dockerfile
-        echo "ADD $WARFILE app.jar" >> Dockerfile
+        echo "COPY $WARFILE app.jar" >> Dockerfile # <-- COPY est plus sûr que ADD ici
         echo "ENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]" >> Dockerfile
       fi
-
-      # 4. Construire et Pousser l'image
+      
+      # 4. Build & Push
       /kaniko/executor --cleanup --registry-mirror docker.cluster.ensisa.uha.fr --context $CI_PROJECT_DIR --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
 # ============================
 # 5️⃣ RUN (KUBERNETES)
