@@ -89,17 +89,23 @@ deploy-docker:
     - if: '$CI_COMMIT_REF_NAME =~ /^release.*$/'
   script:
     - |
-      # 1. Trouver l'artefact (WAR ou JAR)
-      WARFILE=$(find . \( -name "*.war" -o -name "*.jar" \) -path "*/target/*" -type f | head -n 1)
+      # 1. Trouver l'artefact
+      # L'ajout de "|| true" empêche l'erreur 141 (SIGPIPE) si find trouve trop de fichiers
+      WARFILE=$(find . \( -name "*.war" -o -name "*.jar" \) -path "*/target/*" -type f | head -n 1 || true)
+      
+      if [ -z "$WARFILE" ]; then
+        echo "ERREUR: Aucun fichier .war ou .jar trouvé dans target/ !"
+        exit 1
+      fi
+      
       echo "Artefact trouvé : $WARFILE"
 
       # 2. Configurer l'authentification Kaniko
-      # Note : On utilise des doubles quotes ici pour que les variables $CI_... soient bien remplacées par le shell
       mkdir -p /kaniko/.docker
       echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
 
-      # 3. Créer le Dockerfile dynamiquement
-      if [[ "$WARFILE" == *.war ]]; then
+      # 3. Créer le Dockerfile dynamiquement (Syntaxe compatible sh/ash)
+      if echo "$WARFILE" | grep -q "\.war$"; then
         echo "FROM jetty:11.0-jre17" > Dockerfile
         echo "EXPOSE 8080" >> Dockerfile
         echo "ADD $WARFILE \${JETTY_BASE}/webapps/app.war" >> Dockerfile
