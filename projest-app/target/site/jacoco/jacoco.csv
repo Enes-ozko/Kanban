@@ -1,6 +1,0 @@
-GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
-projest-app,fr.uha.ensisa.gl.GL2526.Goat.projest.config,MvcConfiguration,0,7,0,0,0,2,0,2,0,2
-projest-app,fr.uha.ensisa.gl.GL2526.Goat.projest,ProjestApplication,0,8,0,0,0,3,0,2,0,2
-projest-app,fr.uha.ensisa.gl.GL2526.Goat.projest.controller,BoardController,18,178,3,11,1,39,5,12,3,7
-projest-app,fr.uha.ensisa.gl.GL2526.Goat.projest.controller,StoryController,35,706,35,69,4,128,35,37,2,18
-projest-app,fr.uha.ensisa.gl.GL2526.Goat.projest.controller,BoardColumnController,42,386,15,31,8,77,14,25,0,16
