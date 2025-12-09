@@ -140,7 +140,7 @@ deploy-docker:
     - kubectl config use-context default
 
     # 2. Définition des variables
-    - APP_NAME="${CI_PROJECT_NAMESPACE}-${CI_PROJECT_NAME}"
+    - APP_NAME=$(echo "${CI_PROJECT_NAMESPACE}-${CI_PROJECT_NAME}" | tr '[:upper:]' '[:lower:]')
     - NAMESPACE="gitlab-cd-${ENV}"
 
     # 3. Création du secret pour que Kubernetes puisse télécharger l'image depuis GitLab
