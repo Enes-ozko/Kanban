@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Story.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">projest-model</a> &gt; <a href="index.source.html" class="el_package">fr.uha.ensisa.gl.GL2526.Goat.projest</a> &gt; <span class="el_source">Story.java</span></div><h1>Story.java</h1><pre class="source lang-java linenums">package fr.uha.ensisa.gl.GL2526.Goat.projest;
+
+public class Story {
+<span class="fc" id="L4">    private static long nextId = 1;</span>
+
+    private long id;
+    private long boardId;
+    private String name;
+    private long columnId;
+    private int position;
+    private String description;
+
+<span class="fc" id="L13">    public Story() {</span>
+<span class="fc" id="L14">        this.id = nextId++;</span>
+<span class="fc" id="L15">    }</span>
+
+    public Story(String name) {
+<span class="fc" id="L18">        this();</span>
+<span class="fc" id="L19">        this.name = name;</span>
+<span class="fc" id="L20">    }</span>
+
+    public String getDescription() {
+<span class="nc" id="L23">        return description;</span>
+    }
+
+    public void setDescription(String description) {
+<span class="nc" id="L27">        this.description = description;</span>
+<span class="nc" id="L28">    }</span>
+
+    public Story(long boardId, String name) {
+<span class="fc" id="L31">        this(name);</span>
+<span class="fc" id="L32">        this.boardId = boardId;</span>
+<span class="fc" id="L33">    }</span>
+
+    public Story(long boardId, String name, long columnId) {
+<span class="fc" id="L36">        this(boardId, name);</span>
+<span class="fc" id="L37">        this.columnId = columnId;</span>
+<span class="fc" id="L38">        this.position = 0;</span>
+<span class="fc" id="L39">    }</span>
+
+    public Story(long boardId, String name, long columnId, int position) {
+<span class="nc" id="L42">        this(boardId, name, columnId);</span>
+<span class="nc" id="L43">        this.position = position;</span>
+<span class="nc" id="L44">    }</span>
+
+    public long getId() {
+<span class="fc" id="L47">        return id;</span>
+    }
+
+    public void setId(long id) {
+<span class="fc" id="L51">        this.id = id;</span>
+<span class="fc" id="L52">    }</span>
+
+    public long getBoardId() {
+<span class="fc" id="L55">        return boardId;</span>
+    }
+
+    public void setBoardId(long boardId) {
+<span class="fc" id="L59">        this.boardId = boardId;</span>
+<span class="fc" id="L60">    }</span>
+
+    public String getName() {
+<span class="fc" id="L63">        return name;</span>
+    }
+
+    public void setName(String name) {
+<span class="fc" id="L67">        this.name = name;</span>
+<span class="fc" id="L68">    }</span>
+
+    public long getColumnId() {
+<span class="fc" id="L71">        return columnId;</span>
+    }
+
+    public void setColumnId(long columnId) {
+<span class="fc" id="L75">        this.columnId = columnId;</span>
+<span class="fc" id="L76">    }</span>
+
+    public String getTitle() {
+<span class="fc" id="L79">        return this.name;</span>
+    }
+
+    public int getPosition() {
+<span class="nc" id="L83">        return position;</span>
+    }
+
+    public void setPosition(int position) {
+<span class="nc" id="L87">        this.position = position;</span>
+<span class="nc" id="L88">    }</span>
+    
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

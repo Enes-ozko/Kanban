@@ -10,6 +10,7 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor; // <-- AJOUT IMPORT
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -18,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.Collections;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals; // <-- AJOUT IMPORT
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
@@ -119,7 +121,7 @@ public class StoryControllerTest {
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
                         .param("name", "Trop")
                         .param("column", "10")) // Column param is ignored, story goes to backlog
-                        .andDo(print())                      
+                .andDo(print())
                 .andExpect(status().isOk())
                 .andExpect(model().attributeExists("error"));
 
@@ -244,5 +246,45 @@ public class StoryControllerTest {
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/10/move")
                         .param("columnId", String.valueOf(colId)))
                 .andExpect(status().isBadRequest());
+    }
+
+    // --- NOUVEAUX TESTS AJOUTÉS ---
+
+    @Test
+    @DisplayName("POST Create : Succès avec Description")
+    void create_WithDescription_Success() throws Exception {
+        // Envoi du formulaire avec le champ description
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
+                        .param("name", "Story Desc")
+                        .param("description", "Une description de test")
+                        .param("column", "10"))
+                .andExpect(status().is3xxRedirection());
+
+        // Capture de l'objet Story sauvegardé pour vérifier son contenu
+        ArgumentCaptor<Story> argument = ArgumentCaptor.forClass(Story.class);
+        verify(storyRepo).persist(argument.capture());
+
+        // Vérification que la description a bien été enregistrée dans l'objet
+        assertEquals("Une description de test", argument.getValue().getDescription());
+    }
+
+    @Test
+    @DisplayName("POST Update : Succès avec modification Description")
+    void update_WithDescription_Success() throws Exception {
+        Story s = new Story(BOARD_ID, "Old", 5L);
+        s.setId(20L);
+        s.setDescription("Old Desc");
+        when(storyRepo.find(20L)).thenReturn(s);
+
+        // Envoi du formulaire d'édition avec une nouvelle description
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/20/edit")
+                        .param("name", "Updated")
+                        .param("description", "Nouvelle description")
+                        .param("column", "5"))
+                .andExpect(status().is3xxRedirection());
+
+        // Vérification que l'objet a été persisté et que le champ a changé
+        verify(storyRepo).persist(s);
+        assertEquals("Nouvelle description", s.getDescription());
     }
 }
