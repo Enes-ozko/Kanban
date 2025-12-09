@@ -16,6 +16,8 @@ public interface StoryRepo {
     Collection<Story> findByBoard(long boardId);
 
     public long count();
+
+    public long countByColumnId(long columnId);
 }
 
 

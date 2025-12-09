@@ -6,7 +6,6 @@ before_script:
 
 variables:
   MAVEN_CLI_OPTS: "--batch-mode -s settings.xml -Dmaven.repo.local=libs"
-  DOCKER_DRIVER: overlay2
 
 cache:
   key: default-cache
@@ -59,73 +58,67 @@ integration-test:
     reports:
       junit:
         - "**/target/failsafe-reports/TEST-*.xml"
+    # On sauvegarde le binaire pour le stage suivant
+    paths:
+      - "**/target/*.jar"
+      - "**/target/*.war"
+    expire_in: 1 hour
 
 
 static-analysis:
   stage: test
   script:
-    - mvn $MAVEN_CLI_OPTS spotbugs:spotbugs
+    - mvn $MAVEN_CLI_OPTS install -DskipTests -Djacoco.skip=true spotbugs:spotbugs
   artifacts:
     paths:
       - "**/target/spotbugsXml.xml"
 
-
-docker_release:
+# ============================
+# 4️⃣ DEPLOY (DOCKER via KANIKO)
+# ============================
+deploy-docker:
   stage: deploy
-  image: docker:24.0
-  services:
-    - docker:24.0-dind
-  rules:
-    - if: '$CI_COMMIT_REF_NAME =~ /^release\/.*$/'
-  script:
-    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
-    - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME" .
-    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
   needs:
-    - integration-test
-
-
-docker_master:
-  stage: deploy
-  image: docker:24.0
-  services:
-    - docker:24.0-dind
-  only:
-    - master
-  script:
-    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
-    - docker build -t "$CI_REGISTRY_IMAGE:latest" .
-    - docker push "$CI_REGISTRY_IMAGE:latest"
-  needs:
-    - integration-test
-
-
-deploy_staging:
-  stage: run
-  environment:
-    name: staging
+    - job: integration-test
+      artifacts: true
   rules:
-    - if: '$CI_COMMIT_REF_NAME =~ /^release\/.*$/'
-  before_script:
-    - kubectl config set-cluster ensisa --server="$K8S_API_URL" --insecure-skip-tls-verify=true
-    - kubectl config set-credentials deployer --token="$K8S_DEPLOY_TOKEN"
-    - kubectl config set-context ensisa --cluster=ensisa --namespace=default --user=deployer
-    - kubectl config use-context ensisa
+    - if: '$CI_COMMIT_REF_NAME == "master"'
+    # CORRECTION SYNTAXE ICI
+    - if: '$CI_COMMIT_REF_NAME =~ /^release.*$/'
   script:
-    - kubectl set image deployment/projest-app projest-app="$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
-
-
-deploy_production:
-  stage: run
-  environment:
-    name: production
-  only:
-    - master
-  when: manual
-  before_script:
-    - kubectl config set-cluster ensisa --server="$K8S_API_URL" --insecure-skip-tls-verify=true
-    - kubectl config set-credentials deployer --token="$K8S_DEPLOY_TOKEN"
-    - kubectl config set-context ensisa --cluster=ensisa --namespace=default --user=deployer
-    - kubectl config use-context ensisa
-  script:
-    - kubectl set image deployment/projest-app projest-app="$CI_REGISTRY_IMAGE:latest"
+    - |
+      echo "=== DÉBUT DU DEBUG ==="
+      # 1. Recherche du fichier
+      WARFILE=$(find projest-app/target -name "projest-app-*.jar" ! -name "original-*.jar" -type f | head -n 1)
+      
+      if [ -z "$WARFILE" ]; then
+        echo "❌ ERREUR : Aucun JAR trouvé !"
+        exit 1
+      fi
+      
+      echo "✅ Artefact sélectionné : $WARFILE"
+      
+      # 2. Authentification
+      mkdir -p /kaniko/.docker
+      echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
+      
+      # 3. Génération du Dockerfile
+      echo "FROM eclipse-temurin:21-jre" > Dockerfile
+      echo "WORKDIR /app" >> Dockerfile
+      echo "EXPOSE 9091" >> Dockerfile
+      echo "COPY $WARFILE app.jar" >> Dockerfile
+      echo "ENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]" >> Dockerfile
+      
+      echo "=== CONTENU DU DOCKERFILE ==="
+      cat Dockerfile
+      echo "============================="
+      
+      # 4. SUPPRESSION DU DOCKERIGNORE (LE FIX EST ICI)
+      echo "Suppression du .dockerignore pour autoriser la copie du JAR..."
+      rm -f .dockerignore
+      
+      # 5. Build
+      /kaniko/executor --cleanup --registry-mirror docker.cluster.ensisa.uha.fr --context $CI_PROJECT_DIR --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
