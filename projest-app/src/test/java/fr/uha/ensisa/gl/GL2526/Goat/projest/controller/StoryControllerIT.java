@@ -10,6 +10,7 @@ import org.openqa.selenium.chrome.ChromeOptions;
 import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.*;
+
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class StoryControllerIT {
 
@@ -84,6 +85,10 @@ public class StoryControllerIT {
 
         driver.findElement(By.id("name")).sendKeys("Story Originale");
 
+        // --- AJOUT : Remplissage de la description à la création ---
+        driver.findElement(By.id("description")).sendKeys("Description initiale");
+        // -----------------------------------------------------------
+
         driver.findElement(By.cssSelector("button[type='submit']")).click();
 
         Thread.sleep(800);
@@ -91,6 +96,12 @@ public class StoryControllerIT {
         // Vérification présence
         assertTrue(driver.getPageSource().contains("Story Originale"),
                 "La story créée devrait être visible");
+
+        // --- AJOUT : Vérification que la description est présente dans le bouton 'View' ---
+        WebElement viewBtnCreate = driver.findElement(By.cssSelector(".story-card .story-btn-view"));
+        assertEquals("Description initiale", viewBtnCreate.getAttribute("data-desc"),
+                "La description doit être sauvegardée à la création");
+        // ---------------------------------------------------------------------------------
 
         WebElement editBtn = driver.findElement(By.cssSelector(".story-card .story-btn-edit"));
         editBtn.click();
@@ -101,6 +112,16 @@ public class StoryControllerIT {
         WebElement editNameInput = driver.findElement(By.id("name")); // Ici c'était déjà bon
         editNameInput.clear();
         editNameInput.sendKeys("Story Modifiée");
+
+        // --- AJOUT : Modification de la description ---
+        WebElement editDescInput = driver.findElement(By.id("description"));
+        // Vérifie d'abord que l'ancienne description est bien là
+        assertEquals("Description initiale", editDescInput.getAttribute("value"));
+
+        editDescInput.clear();
+        editDescInput.sendKeys("Description mise à jour");
+        // ----------------------------------------------
+
         driver.findElement(By.cssSelector("button[type='submit']")).click();
 
         Thread.sleep(800);
@@ -108,6 +129,12 @@ public class StoryControllerIT {
         String boardPageSource = driver.getPageSource();
         assertTrue(boardPageSource.contains("Story Modifiée"), "Nom mis à jour attendu");
         assertFalse(boardPageSource.contains("Story Originale"), "Ancien nom ne doit plus être là");
+
+        // --- AJOUT : Vérification finale de la mise à jour de la description ---
+        WebElement viewBtnUpdate = driver.findElement(By.cssSelector(".story-card .story-btn-view"));
+        assertEquals("Description mise à jour", viewBtnUpdate.getAttribute("data-desc"),
+                "La description modifiée doit être reflétée sur le board");
+        // -----------------------------------------------------------------------
 
         WebElement deleteBtn = driver.findElement(By.cssSelector(".story-card .story-btn-delete"));
         deleteBtn.click();
