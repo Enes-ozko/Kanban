@@ -140,6 +140,7 @@ deploy-docker:
     # Kubernetes deployment file
     - APP_NAME=$(echo "${CI_PROJECT_NAMESPACE}-${CI_PROJECT_NAME}" | tr '[:upper:]' '[:lower:]')
     - NAMESPACE="gitlab-cd-${ENV}"
+    - echo "DYNAMIC_URL=https://${ENV}.cluster.ensisa.uha.fr/${APP_NAME}" > deploy.env
     - kubectl -n ${NAMESPACE} create secret docker-registry $APP_NAME-registry-secret --docker-server=${CI_REGISTRY} --docker-username=${CI_DEPLOY_USER} --docker-password=${CI_DEPLOY_PASSWORD} --dry-run -o yaml | kubectl -n ${NAMESPACE} apply -f -
     - |
       echo "
@@ -167,6 +168,8 @@ deploy-docker:
                 env:
                   - name: SERVER_SERVLET_CONTEXT_PATH
                     value: "/$APP_NAME"
+                    - name: SERVER_PORT
+                    value: "9091"
                 ports:
                   - name: http
                     containerPort: 9091
@@ -213,6 +216,9 @@ deploy-docker:
     # Deploy the yml
     - kubectl ${ACTION} -f app.yml
     - kubectl -n $NAMESPACE rollout restart deployment $APP_NAME 2>/dev/null || /bin/true
+artifacts:
+  reports:
+    dotenv: deploy.env
 
 deploy-staging:
   <<: *kubernetes
@@ -221,7 +227,7 @@ deploy-staging:
     ACTION: apply
   environment:
     name: staging
-    url: https://staging.cluster.ensisa.uha.fr/${CI_PROJECT_NAMESPACE}-${CI_PROJECT_NAME}
+    url: $DYNAMIC_URL
     on_stop: stop-staging
 
 deploy-prod:
@@ -232,7 +238,7 @@ deploy-prod:
   when: manual
   environment:
     name: production
-    url: https://prod.cluster.ensisa.uha.fr/${CI_PROJECT_NAMESPACE}-${CI_PROJECT_NAME}
+    url: $DYNAMIC_URL
     on_stop: stop-prod
 
 stop-staging:
