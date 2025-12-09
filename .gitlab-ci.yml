@@ -164,7 +164,7 @@ deploy-docker:
                   - name: SERVER_SERVLET_CONTEXT_PATH
                     value: "/$APP_NAME"
                   - name: SERVER_PORT
-                    value: "9091"
+                    value: '9091'
                 ports:
                   - name: http
                     containerPort: 9091
