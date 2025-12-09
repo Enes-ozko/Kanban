@@ -108,19 +108,19 @@ public class StoryControllerTest {
     @Test
     @DisplayName("POST Create : Erreur WIP Limit (Colonne pleine)")
     void create_WIPLimit() throws Exception {
-        // New stories always go to backlog (columnId = 0), so test backlog WIP limit
+
         long backlogColumnId = 0L;
         BoardColumn backlogCol = new BoardColumn(BOARD_ID, "BACKLOG", 1, 1); // Max 1
         backlogCol.setId(backlogColumnId);
 
-        // Mock findByBoardId to return the backlog column
+
         when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(backlogCol));
-        // Mock existing story in backlog
+
         when(storyRepo.findAll()).thenReturn(List.of(new Story(BOARD_ID, "Exist", backlogColumnId)));
 
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
                         .param("name", "Trop")
-                        .param("column", "10")) // Column param is ignored, story goes to backlog
+                        .param("column", "10"))
                 .andDo(print())
                 .andExpect(status().isOk())
                 .andExpect(model().attributeExists("error"));
@@ -248,23 +248,23 @@ public class StoryControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
-    // --- NOUVEAUX TESTS AJOUTÉS ---
+
 
     @Test
     @DisplayName("POST Create : Succès avec Description")
     void create_WithDescription_Success() throws Exception {
-        // Envoi du formulaire avec le champ description
+
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
                         .param("name", "Story Desc")
                         .param("description", "Une description de test")
                         .param("column", "10"))
                 .andExpect(status().is3xxRedirection());
 
-        // Capture de l'objet Story sauvegardé pour vérifier son contenu
+
         ArgumentCaptor<Story> argument = ArgumentCaptor.forClass(Story.class);
         verify(storyRepo).persist(argument.capture());
 
-        // Vérification que la description a bien été enregistrée dans l'objet
+
         assertEquals("Une description de test", argument.getValue().getDescription());
     }
 
@@ -276,15 +276,85 @@ public class StoryControllerTest {
         s.setDescription("Old Desc");
         when(storyRepo.find(20L)).thenReturn(s);
 
-        // Envoi du formulaire d'édition avec une nouvelle description
+
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/20/edit")
                         .param("name", "Updated")
                         .param("description", "Nouvelle description")
                         .param("column", "5"))
                 .andExpect(status().is3xxRedirection());
 
-        // Vérification que l'objet a été persisté et que le champ a changé
+
         verify(storyRepo).persist(s);
         assertEquals("Nouvelle description", s.getDescription());
+    }
+    @Test
+    @DisplayName("POST Move : Réorganisation interne (Monter une story)")
+    void move_ReorderInsideColumn_MoveUp() throws Exception {
+
+        long colId = 1L;
+        Story s1 = new Story(BOARD_ID, "S1", colId, 1); s1.setId(101L);
+        Story s2 = new Story(BOARD_ID, "S2", colId, 2); s2.setId(102L);
+        Story s3 = new Story(BOARD_ID, "S3", colId, 3); s3.setId(103L); // Celle qu'on bouge
+
+
+        when(storyRepo.find(103L)).thenReturn(s3);
+        when(columnRepo.find(colId)).thenReturn(new BoardColumn(BOARD_ID, "Col1", 1, 0));
+        when(storyRepo.findAll()).thenReturn(List.of(s1, s2, s3));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/103/move")
+                        .param("columnId", String.valueOf(colId))
+                        .param("position", "1")) // On la veut en haut
+                .andExpect(status().isOk());
+
+
+        verify(storyRepo, atLeastOnce()).persist(s3);
+        verify(storyRepo, atLeastOnce()).persist(s1);
+        verify(storyRepo, atLeastOnce()).persist(s2);
+    }
+
+    @Test
+    @DisplayName("POST Move : Réorganisation interne (Descendre une story)")
+    void move_ReorderInsideColumn_MoveDown() throws Exception {
+
+        long colId = 1L;
+        Story s1 = new Story(BOARD_ID, "S1", colId, 1); s1.setId(101L); // Celle qu'on bouge
+        Story s2 = new Story(BOARD_ID, "S2", colId, 2); s2.setId(102L);
+        Story s3 = new Story(BOARD_ID, "S3", colId, 3); s3.setId(103L);
+
+        when(storyRepo.find(101L)).thenReturn(s1);
+        when(columnRepo.find(colId)).thenReturn(new BoardColumn(BOARD_ID, "Col1", 1, 0));
+        when(storyRepo.findAll()).thenReturn(List.of(s1, s2, s3));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/101/move")
+                        .param("columnId", String.valueOf(colId))
+                        .param("position", "3"))
+                .andExpect(status().isOk());
+
+        verify(storyRepo, atLeastOnce()).persist(s1);
+
+        verify(storyRepo, atLeastOnce()).persist(s2);
+        verify(storyRepo, atLeastOnce()).persist(s3);
+    }
+
+    @Test
+    @DisplayName("POST Move : Changement colonne avec décalage des autres")
+    void move_DifferentColumn_ShiftOthers() throws Exception {
+
+        long oldColId = 1L;
+        long newColId = 2L;
+
+        Story s1 = new Story(BOARD_ID, "S1", oldColId, 1); s1.setId(101L);
+        Story s2 = new Story(BOARD_ID, "S2", oldColId, 2); s2.setId(102L);
+        Story s3 = new Story(BOARD_ID, "S3", oldColId, 3); s3.setId(103L);
+        when(storyRepo.find(102L)).thenReturn(s2);
+        when(columnRepo.find(newColId)).thenReturn(new BoardColumn(BOARD_ID, "Col2", 2, 0));
+        when(storyRepo.findAll()).thenReturn(List.of(s1, s2, s3));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/102/move")
+                        .param("columnId", String.valueOf(newColId)))
+                .andExpect(status().isOk());
+
+
+        verify(storyRepo, atLeastOnce()).persist(s3);
     }
 }

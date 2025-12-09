@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: fr.uha.ensisa.gl.GL2526.Goat.projest.controller.BoardControllerTest
 -------------------------------------------------------------------------------
-Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.649 s -- in fr.uha.ensisa.gl.GL2526.Goat.projest.controller.BoardControllerTest
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.549 s -- in fr.uha.ensisa.gl.GL2526.Goat.projest.controller.BoardControllerTest
