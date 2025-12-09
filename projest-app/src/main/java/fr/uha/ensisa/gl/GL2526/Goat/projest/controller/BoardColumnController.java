@@ -8,11 +8,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
-import org.springframework.web.servlet.view.RedirectView;
-import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
 import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
 import java.util.Collection;
 import java.util.Comparator;
 
@@ -30,17 +30,15 @@ public class BoardColumnController {
         return mav;
     }
 
+    // ✅ CORRECTION : On renvoie un String "redirect:..." au lieu de RedirectView
     @PostMapping
-    public RedirectView create(
+    public String create(
             @PathVariable("boardId") long boardId,
             @RequestParam("name") String name,
             @RequestParam(value = "maxStories", defaultValue = "0") int maxStories) {
 
-        RedirectView redirectView = new RedirectView("/boards/" + boardId);
-        redirectView.setContextRelative(true); // ✅ FIX: Garde le contexte /gl2526...
-
         if (name == null || name.isBlank()) {
-            return redirectView;
+            return "redirect:/boards/" + boardId;
         }
 
         Collection<BoardColumn> existingColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
@@ -71,28 +69,25 @@ public class BoardColumnController {
         BoardColumn newColumn = new BoardColumn(boardId, name.trim(), targetPosition, maxStories);
         repoFactory.getBoardColumnRepo().persist(newColumn);
 
-        return redirectView;
+        return "redirect:/boards/" + boardId;
     }
 
+    // ✅ CORRECTION : String redirect
     @PostMapping("/{columnId}/move")
-    public RedirectView moveColumn(
+    public String moveColumn(
             @PathVariable("boardId") long boardId,
             @PathVariable("columnId") long columnId,
             @RequestParam("newPosition") int newPosition) {
 
-        RedirectView redirectView = new RedirectView("/boards/" + boardId);
-        redirectView.setContextRelative(true); // ✅ FIX
-
         BoardColumn columnToMove = repoFactory.getBoardColumnRepo().find(columnId);
 
         if (columnToMove == null || columnToMove.getBoardId() != boardId) {
-            return redirectView;
+            return "redirect:/boards/" + boardId;
         }
 
         int oldPosition = columnToMove.getPosition();
-
         if (oldPosition == newPosition) {
-            return redirectView;
+            return "redirect:/boards/" + boardId;
         }
 
         Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
@@ -118,30 +113,30 @@ public class BoardColumnController {
         columnToMove.setPosition(finalNewPosition);
         repoFactory.getBoardColumnRepo().persist(columnToMove);
 
-        return redirectView;
+        return "redirect:/boards/" + boardId;
     }
 
+    // ✅ CORRECTION : String redirect + Flash Attributes fonctionnent maintenant correctement
     @PostMapping("/{columnId}/delete")
-    public RedirectView deleteColumn(
+    public String deleteColumn(
             @PathVariable("boardId") long boardId,
             @PathVariable("columnId") long columnId,
             RedirectAttributes redirectAttributes) {
 
-        RedirectView redirectView = new RedirectView("/boards/" + boardId);
-        redirectView.setContextRelative(true); // ✅ FIX
-
         BoardColumn columnToDelete = repoFactory.getBoardColumnRepo().find(columnId);
 
         if (columnToDelete == null || columnToDelete.getBoardId() != boardId) {
-            return redirectView;
+            return "redirect:/boards/" + boardId;
         }
 
         long storyCount = repoFactory.getStoryRepo().countByColumnId(columnId);
 
+        // Si des stories existent, on ajoute le message et on redirige.
+        // Spring gérera le contexte ET l'affichage du message.
         if (storyCount > 0) {
             redirectAttributes.addFlashAttribute("error_message",
                     "Cannot delete column '" + columnToDelete.getName() + "'. It contains " + storyCount + " stories.");
-            return redirectView;
+            return "redirect:/boards/" + boardId;
         }
 
         int deletedPosition = columnToDelete.getPosition();
@@ -155,37 +150,31 @@ public class BoardColumnController {
                     repoFactory.getBoardColumnRepo().persist(col);
                 });
 
-        return redirectView;
+        return "redirect:/boards/" + boardId;
     }
 
-    // ⬇️ C'est ICI que tu avais ton problème spécifique ⬇️
+    // ✅ CORRECTION : String redirect
     @PostMapping("/{columnId}/edit")
-    public RedirectView editColumn(
+    public String editColumn(
             @PathVariable("boardId") long boardId,
             @PathVariable("columnId") long columnId,
             @RequestParam("name") String newName,
             @RequestParam(value = "maxStories", defaultValue = "0") int newMaxStories) {
 
-        // ✅ FIX: Création de l'objet RedirectView explicitement pour activer le contextRelative
-        RedirectView redirectView = new RedirectView("/boards/" + boardId);
-        redirectView.setContextRelative(true);
-
         BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId);
 
         if (columnToEdit == null || columnToEdit.getBoardId() != boardId) {
-            return redirectView;
+            return "redirect:/boards/" + boardId;
         }
 
-        if (newName == null || newName.isBlank()) {
-            return redirectView;
+        if (newName != null && !newName.isBlank()) {
+            columnToEdit.setName(newName.trim());
         }
 
-        columnToEdit.setName(newName.trim());
         columnToEdit.setMaxStories(newMaxStories);
-
         repoFactory.getBoardColumnRepo().persist(columnToEdit);
 
-        return redirectView;
+        return "redirect:/boards/" + boardId;
     }
 
     @GetMapping("/edit/{columnId}")
@@ -196,9 +185,7 @@ public class BoardColumnController {
         BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId);
 
         if (columnToEdit == null || columnToEdit.getBoardId() != boardId) {
-            RedirectView redirectView = new RedirectView("/boards/" + boardId);
-            redirectView.setContextRelative(true); // ✅ FIX aussi ici au cas où
-            return new ModelAndView(redirectView);
+            return new ModelAndView("redirect:/boards/" + boardId);
         }
 
         ModelAndView mav = new ModelAndView("column-edit");
