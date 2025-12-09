@@ -126,37 +126,149 @@ deploy-docker:
 # ============================
 # 5️⃣ RUN (KUBERNETES)
 # ============================
-deploy_staging:
+
+.kubernetes: &kubernetes
   stage: run
-  # CORRECTION : Utilisation de l'image bitnami/kubectl pour avoir la commande kubectl
-  image: bitnami/kubectl:latest
+  image:
+    name: bitnami/kubectl:latest
+    entrypoint: [""]
+  script:
+    # 1. Configuration de la connexion kubectl
+    - kubectl config set-cluster k8s --server="${K8S_SERVER}" --certificate-authority="${K8S_CERTIFICATE_AUTHORITY}" --embed-certs=true
+    - kubectl config set-credentials gitlab-ci --token="${K8S_USER_TOKEN}"
+    - kubectl config set-context default --cluster=k8s --user=gitlab-ci
+    - kubectl config use-context default
+
+    # 2. Définition des variables
+    - APP_NAME="${CI_PROJECT_NAMESPACE}-${CI_PROJECT_NAME}"
+    - NAMESPACE="gitlab-cd-${ENV}"
+
+    # 3. Création du secret pour que Kubernetes puisse télécharger l'image depuis GitLab
+    # (Utilise le Deploy Token créé à l'étape 1)
+    - kubectl -n ${NAMESPACE} create secret docker-registry $APP_NAME-registry-secret --docker-server=${CI_REGISTRY} --docker-username=${CI_DEPLOY_USER} --docker-password=${CI_DEPLOY_PASSWORD} --dry-run=client -o yaml | kubectl -n ${NAMESPACE} apply -f -
+
+    # 4. Génération du fichier de déploiement (Adapté pour le port 9091)
+    - |
+      echo "
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        labels:
+          app: $APP_NAME
+        name: $APP_NAME
+        namespace: $NAMESPACE
+      spec:
+        replicas: 1
+        selector:
+          matchLabels:
+            app: $APP_NAME
+        template:
+          metadata:
+            labels:
+              app: $APP_NAME
+          spec:
+            containers:
+              - image: $CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME
+                imagePullPolicy: Always
+                name: $APP_NAME
+                ports:
+                  - name: http
+                    containerPort: 9091
+            imagePullSecrets:
+              - name: $APP_NAME-registry-secret
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: $APP_NAME-service
+        namespace: $NAMESPACE
+      spec:
+        type: ClusterIP
+        selector:
+          app: $APP_NAME
+        ports:
+          - name: http
+            protocol: TCP
+            port: 80
+            targetPort: 9091
+      ---
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: $APP_NAME-ingress
+        namespace: $NAMESPACE
+        annotations:
+          traefik.ingress.kubernetes.io/router.entrypoints: websecure
+      spec:
+        rules:
+        - host: ${ENV}.cluster.ensisa.uha.fr
+          http:
+            paths:
+            - path: /$APP_NAME
+              pathType: Prefix
+              backend:
+                service:
+                  name: $APP_NAME-service
+                  port:
+                    number: 80
+      " > app.yml
+
+    # 5. Application sur le cluster
+    - cat app.yml
+    - kubectl ${ACTION} -f app.yml
+
+    # 6. Redémarrage forcé pour prendre la nouvelle version
+    - kubectl -n $NAMESPACE rollout restart deployment $APP_NAME 2>/dev/null || true
+
+
+# --- DÉFINITION DES JOBS ---
+
+deploy-staging:
+  <<: *kubernetes
+  variables:
+    ENV: staging
+    ACTION: apply
   environment:
     name: staging
+    url: https://staging.cluster.ensisa.uha.fr/${CI_PROJECT_NAMESPACE}-${CI_PROJECT_NAME}
+    on_stop: stop-staging
   rules:
-    # Règle souple pour accepter "release" tout court
     - if: '$CI_COMMIT_REF_NAME =~ /^release.*$/'
-  before_script:
-    - kubectl config set-cluster ensisa --server="$K8S_API_URL" --insecure-skip-tls-verify=true
-    - kubectl config set-credentials deployer --token="$K8S_DEPLOY_TOKEN"
-    - kubectl config set-context ensisa --cluster=ensisa --namespace=default --user=deployer
-    - kubectl config use-context ensisa
-  script:
-    - kubectl set image deployment/projest-app projest-app="$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
 
-
-deploy_production:
-  stage: run
-  # CORRECTION : Utilisation de l'image bitnami/kubectl
-  image: bitnami/kubectl:latest
+deploy-prod:
+  <<: *kubernetes
+  variables:
+    ENV: prod
+    ACTION: apply
+  when: manual
   environment:
     name: production
-  only:
-    - master
+    url: https://prod.cluster.ensisa.uha.fr/${CI_PROJECT_NAMESPACE}-${CI_PROJECT_NAME}
+    on_stop: stop-prod
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "master"'
+
+# Jobs de nettoyage
+stop-staging:
+  <<: *kubernetes
+  variables:
+    ENV: staging
+    ACTION: delete
   when: manual
-  before_script:
-    - kubectl config set-cluster ensisa --server="$K8S_API_URL" --insecure-skip-tls-verify=true
-    - kubectl config set-credentials deployer --token="$K8S_DEPLOY_TOKEN"
-    - kubectl config set-context ensisa --cluster=ensisa --namespace=default --user=deployer
-    - kubectl config use-context ensisa
-  script:
-    - kubectl set image deployment/projest-app projest-app="$CI_REGISTRY_IMAGE:latest"
+  environment:
+    name: staging
+    action: stop
+  rules:
+    - if: '$CI_COMMIT_REF_NAME =~ /^release.*$/'
+
+stop-prod:
+  <<: *kubernetes
+  variables:
+    ENV: prod
+    ACTION: delete
+  when: manual
+  environment:
+    name: production
+    action: stop
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "master"'
