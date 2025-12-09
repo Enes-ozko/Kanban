@@ -134,7 +134,7 @@ deploy-docker:
     entrypoint: [""]
   script:
     # 1. Configuration de la connexion kubectl
-    - kubectl config set-cluster k8s --server="${K8S_SERVER}" --certificate-authority="${K8S_CERTIFICATE_AUTHORITY}" --embed-certs=true
+    - kubectl config set-cluster k8s --server="${K8S_SERVER}" --insecure-skip-tls-verify=true
     - kubectl config set-credentials gitlab-ci --token="${K8S_USER_TOKEN}"
     - kubectl config set-context default --cluster=k8s --user=gitlab-ci
     - kubectl config use-context default
