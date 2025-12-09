@@ -93,11 +93,11 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
 
 
 <span class="fc" id="L95">        repoFactory.getStoryRepo().findAll().stream()</span>
-<span class="pc bpc" id="L96" title="2 of 4 branches missed.">                .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == backlogColumnId)</span>
+<span class="pc bnc" id="L96" title="All 4 branches missed.">                .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == backlogColumnId)</span>
 <span class="fc" id="L97">                .forEach(s -&gt; {</span>
-<span class="fc" id="L98">                    s.setPosition(s.getPosition() + 1);</span>
-<span class="fc" id="L99">                    repoFactory.getStoryRepo().persist(s);</span>
-<span class="fc" id="L100">                });</span>
+<span class="nc" id="L98">                    s.setPosition(s.getPosition() + 1);</span>
+<span class="nc" id="L99">                    repoFactory.getStoryRepo().persist(s);</span>
+<span class="nc" id="L100">                });</span>
 
 
 <span class="fc" id="L103">        Story story = new Story(boardId, name.trim(), backlogColumnId, 0);</span>
@@ -142,7 +142,7 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
 
 <span class="pc bpc" id="L143" title="1 of 4 branches missed.">        if (columnId != null &amp;&amp; columnId != story.getColumnId()) {</span>
 <span class="fc" id="L144">            BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(columnId);</span>
-<span class="pc bpc" id="L145" title="1 of 4 branches missed.">            if (targetColumn != null &amp;&amp; targetColumn.getMaxStories() &gt; 0) {</span>
+<span class="pc bpc" id="L145" title="2 of 4 branches missed.">            if (targetColumn != null &amp;&amp; targetColumn.getMaxStories() &gt; 0) {</span>
 <span class="fc" id="L146">                long targetColIdPrimitive = columnId.longValue();</span>
 <span class="fc" id="L147">                long currentStoriesCount = repoFactory.getStoryRepo().findAll().stream()</span>
 <span class="pc bpc" id="L148" title="2 of 4 branches missed.">                        .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == targetColIdPrimitive)</span>
@@ -154,7 +154,7 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
 <span class="fc" id="L154">                    return mav;</span>
                 }
             }
-<span class="fc" id="L157">            story.setColumnId(columnId);</span>
+<span class="nc" id="L157">            story.setColumnId(columnId);</span>
         }
 
 <span class="fc" id="L160">        story.setName(name.trim());</span>
@@ -193,12 +193,12 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
 
 <span class="fc" id="L194">        long oldColumnId = story.getColumnId();</span>
 <span class="fc" id="L195">        int oldPosition = story.getPosition();</span>
-<span class="fc bfc" id="L196" title="All 2 branches covered.">        boolean isMovingToDifferentColumn = (oldColumnId != columnId);</span>
+<span class="pc bpc" id="L196" title="1 of 2 branches missed.">        boolean isMovingToDifferentColumn = (oldColumnId != columnId);</span>
 
-<span class="fc bfc" id="L198" title="All 2 branches covered.">        if (isMovingToDifferentColumn) {</span>
+<span class="pc bpc" id="L198" title="1 of 2 branches missed.">        if (isMovingToDifferentColumn) {</span>
 
 <span class="fc" id="L200">            int maxPosition = repoFactory.getStoryRepo().findAll().stream()</span>
-<span class="pc bpc" id="L201" title="1 of 4 branches missed.">                    .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == columnId)</span>
+<span class="pc bnc" id="L201" title="All 4 branches missed.">                    .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == columnId)</span>
 <span class="fc" id="L202">                    .mapToInt(Story::getPosition)</span>
 <span class="fc" id="L203">                    .max()</span>
 <span class="fc" id="L204">                    .orElse(-1);</span>
@@ -206,40 +206,40 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
             
 
 <span class="fc" id="L208">            repoFactory.getStoryRepo().findAll().stream()</span>
-<span class="pc bpc" id="L209" title="2 of 6 branches missed.">                    .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == oldColumnId &amp;&amp; s.getPosition() &gt; oldPosition)</span>
+<span class="pc bnc" id="L209" title="All 6 branches missed.">                    .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == oldColumnId &amp;&amp; s.getPosition() &gt; oldPosition)</span>
 <span class="fc" id="L210">                    .forEach(s -&gt; {</span>
-<span class="fc" id="L211">                        s.setPosition(s.getPosition() - 1);</span>
-<span class="fc" id="L212">                        repoFactory.getStoryRepo().persist(s);</span>
-<span class="fc" id="L213">                    });</span>
+<span class="nc" id="L211">                        s.setPosition(s.getPosition() - 1);</span>
+<span class="nc" id="L212">                        repoFactory.getStoryRepo().persist(s);</span>
+<span class="nc" id="L213">                    });</span>
 <span class="fc" id="L214">        } else {</span>
 
-<span class="pc bpc" id="L216" title="1 of 2 branches missed.">            if (position != null) {</span>
-<span class="fc" id="L217">                int targetPosition = position;</span>
+<span class="nc bnc" id="L216" title="All 2 branches missed.">            if (position != null) {</span>
+<span class="nc" id="L217">                int targetPosition = position;</span>
                 
-<span class="pc bpc" id="L219" title="1 of 2 branches missed.">                if (targetPosition != oldPosition) {</span>
+<span class="nc bnc" id="L219" title="All 2 branches missed.">                if (targetPosition != oldPosition) {</span>
 
-<span class="fc bfc" id="L221" title="All 2 branches covered.">                    if (targetPosition &lt; oldPosition) {</span>
+<span class="nc bnc" id="L221" title="All 2 branches missed.">                    if (targetPosition &lt; oldPosition) {</span>
 
-<span class="fc" id="L223">                        repoFactory.getStoryRepo().findAll().stream()</span>
-<span class="pc bpc" id="L224" title="2 of 4 branches missed.">                                .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == columnId </span>
-<span class="fc bfc" id="L225" title="All 2 branches covered.">                                        &amp;&amp; s.getId() != storyId </span>
-<span class="pc bpc" id="L226" title="2 of 4 branches missed.">                                        &amp;&amp; s.getPosition() &gt;= targetPosition &amp;&amp; s.getPosition() &lt; oldPosition)</span>
-<span class="fc" id="L227">                                .forEach(s -&gt; {</span>
-<span class="fc" id="L228">                                    s.setPosition(s.getPosition() + 1);</span>
-<span class="fc" id="L229">                                    repoFactory.getStoryRepo().persist(s);</span>
-<span class="fc" id="L230">                                });</span>
+<span class="nc" id="L223">                        repoFactory.getStoryRepo().findAll().stream()</span>
+<span class="nc bnc" id="L224" title="All 4 branches missed.">                                .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == columnId </span>
+<span class="nc bnc" id="L225" title="All 2 branches missed.">                                        &amp;&amp; s.getId() != storyId </span>
+<span class="nc bnc" id="L226" title="All 4 branches missed.">                                        &amp;&amp; s.getPosition() &gt;= targetPosition &amp;&amp; s.getPosition() &lt; oldPosition)</span>
+<span class="nc" id="L227">                                .forEach(s -&gt; {</span>
+<span class="nc" id="L228">                                    s.setPosition(s.getPosition() + 1);</span>
+<span class="nc" id="L229">                                    repoFactory.getStoryRepo().persist(s);</span>
+<span class="nc" id="L230">                                });</span>
                     } else {
                         // Moving down: shift stories up
-<span class="fc" id="L233">                        repoFactory.getStoryRepo().findAll().stream()</span>
-<span class="pc bpc" id="L234" title="2 of 4 branches missed.">                                .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == columnId </span>
-<span class="fc bfc" id="L235" title="All 2 branches covered.">                                        &amp;&amp; s.getId() != storyId </span>
-<span class="pc bpc" id="L236" title="2 of 4 branches missed.">                                        &amp;&amp; s.getPosition() &gt; oldPosition &amp;&amp; s.getPosition() &lt;= targetPosition)</span>
-<span class="fc" id="L237">                                .forEach(s -&gt; {</span>
-<span class="fc" id="L238">                                    s.setPosition(s.getPosition() - 1);</span>
-<span class="fc" id="L239">                                    repoFactory.getStoryRepo().persist(s);</span>
-<span class="fc" id="L240">                                });</span>
+<span class="nc" id="L233">                        repoFactory.getStoryRepo().findAll().stream()</span>
+<span class="nc bnc" id="L234" title="All 4 branches missed.">                                .filter(s -&gt; s.getBoardId() == boardId &amp;&amp; s.getColumnId() == columnId </span>
+<span class="nc bnc" id="L235" title="All 2 branches missed.">                                        &amp;&amp; s.getId() != storyId </span>
+<span class="nc bnc" id="L236" title="All 4 branches missed.">                                        &amp;&amp; s.getPosition() &gt; oldPosition &amp;&amp; s.getPosition() &lt;= targetPosition)</span>
+<span class="nc" id="L237">                                .forEach(s -&gt; {</span>
+<span class="nc" id="L238">                                    s.setPosition(s.getPosition() - 1);</span>
+<span class="nc" id="L239">                                    repoFactory.getStoryRepo().persist(s);</span>
+<span class="nc" id="L240">                                });</span>
                     }
-<span class="fc" id="L242">                    story.setPosition(targetPosition);</span>
+<span class="nc" id="L242">                    story.setPosition(targetPosition);</span>
                 }
             }
         }

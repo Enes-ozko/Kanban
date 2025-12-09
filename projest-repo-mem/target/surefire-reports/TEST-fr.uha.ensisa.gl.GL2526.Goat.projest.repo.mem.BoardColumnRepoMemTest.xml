@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem.BoardColumnRepoMemTest" time="0.14" tests="7" errors="0" skipped="0" failures="0">
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem.BoardColumnRepoMemTest" time="0.135" tests="7" errors="0" skipped="0" failures="0">
   <properties>
     <property name="java.specification.version" value="21"/>
     <property name="sun.cpu.isalist" value="amd64"/>
@@ -15,7 +15,7 @@
     <property name="sun.java.launcher" value="SUN_STANDARD"/>
     <property name="user.country" value="FR"/>
     <property name="sun.boot.library.path" value="C:\Users\touan\.jdks\ms-21.0.8\bin"/>
-    <property name="sun.java.command" value="C:\Users\touan\AppData\Local\Temp\surefire16182696412402163981\surefirebooter-20251209194859362_6.jar C:\Users\touan\AppData\Local\Temp\surefire16182696412402163981 2025-12-09T19-48-50_606-jvmRun1 surefire-20251209194859362_4tmp surefire_1-20251209194859362_5tmp"/>
+    <property name="sun.java.command" value="C:\Users\touan\AppData\Local\Temp\surefire44875526617278320\surefirebooter-20251209201559198_6.jar C:\Users\touan\AppData\Local\Temp\surefire44875526617278320 2025-12-09T20-15-50_708-jvmRun1 surefire-20251209201559198_4tmp surefire_1-20251209201559198_5tmp"/>
     <property name="jdk.debug" value="release"/>
     <property name="surefire.test.class.path" value="D:\Touan\Ensisa\2eme annee\genie logiciel\projet genie logiciel\gl2526-goat\projest-repo-mem\target\test-classes;D:\Touan\Ensisa\2eme annee\genie logiciel\projet genie logiciel\gl2526-goat\projest-repo-mem\target\classes;D:\Touan\Ensisa\2eme annee\genie logiciel\projet genie logiciel\gl2526-goat\projest-model\target\projest-model-1.0-SNAPSHOT.jar;C:\Users\touan\.m2\repository\org\junit\jupiter\junit-jupiter-engine\5.10.3\junit-jupiter-engine-5.10.3.jar;C:\Users\touan\.m2\repository\org\junit\platform\junit-platform-engine\1.10.1\junit-platform-engine-1.10.1.jar;C:\Users\touan\.m2\repository\org\apiguardian\apiguardian-api\1.1.2\apiguardian-api-1.1.2.jar;C:\Users\touan\.m2\repository\org\junit\jupiter\junit-jupiter-api\5.10.1\junit-jupiter-api-5.10.1.jar;C:\Users\touan\.m2\repository\org\opentest4j\opentest4j\1.3.0\opentest4j-1.3.0.jar;C:\Users\touan\.m2\repository\org\junit\platform\junit-platform-commons\1.10.1\junit-platform-commons-1.10.1.jar;"/>
     <property name="sun.cpu.endian" value="little"/>
@@ -30,7 +30,7 @@
     <property name="line.separator" value="&#10;"/>
     <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
     <property name="java.specification.name" value="Java Platform API Specification"/>
-    <property name="surefire.real.class.path" value="C:\Users\touan\AppData\Local\Temp\surefire16182696412402163981\surefirebooter-20251209194859362_6.jar"/>
+    <property name="surefire.real.class.path" value="C:\Users\touan\AppData\Local\Temp\surefire44875526617278320\surefirebooter-20251209201559198_6.jar"/>
     <property name="user.script" value=""/>
     <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
     <property name="java.runtime.version" value="21.0.8+9-LTS"/>
@@ -59,11 +59,11 @@
     <property name="sun.io.unicode.encoding" value="UnicodeLittle"/>
     <property name="java.class.version" value="65.0"/>
   </properties>
-  <testcase name="persist_should_save_max_stories" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem.BoardColumnRepoMemTest" time="0.061"/>
-  <testcase name="find_should_return_null_if_not_found" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem.BoardColumnRepoMemTest" time="0.003"/>
-  <testcase name="findByBoardId_should_return_empty_if_no_columns_exist" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem.BoardColumnRepoMemTest" time="0.004"/>
-  <testcase name="persist_should_update_existing_column" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem.BoardColumnRepoMemTest" time="0.004"/>
-  <testcase name="persist_should_assign_id_and_find_should_work" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem.BoardColumnRepoMemTest" time="0.004"/>
+  <testcase name="persist_should_save_max_stories" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem.BoardColumnRepoMemTest" time="0.057"/>
+  <testcase name="find_should_return_null_if_not_found" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem.BoardColumnRepoMemTest" time="0.002"/>
+  <testcase name="findByBoardId_should_return_empty_if_no_columns_exist" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem.BoardColumnRepoMemTest" time="0.005"/>
+  <testcase name="persist_should_update_existing_column" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem.BoardColumnRepoMemTest" time="0.003"/>
+  <testcase name="persist_should_assign_id_and_find_should_work" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem.BoardColumnRepoMemTest" time="0.003"/>
   <testcase name="findByBoardId_should_return_sorted_list" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem.BoardColumnRepoMemTest" time="0.001"/>
-  <testcase name="remove_should_delete_column" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem.BoardColumnRepoMemTest" time="0.001"/>
+  <testcase name="remove_should_delete_column" classname="fr.uha.ensisa.gl.GL2526.Goat.projest.repo.mem.BoardColumnRepoMemTest" time="0.002"/>
 </testsuite>

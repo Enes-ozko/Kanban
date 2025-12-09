@@ -42,6 +42,12 @@ public class StoryRepoMem implements StoryRepo {
     public long count() {
         return store.size();
     }
+
+    public long countByColumnId(long columnId) {
+        return store.values().stream()
+                .filter(story -> story.getColumnId() == columnId)
+                .count();
+    }
 }
 
 

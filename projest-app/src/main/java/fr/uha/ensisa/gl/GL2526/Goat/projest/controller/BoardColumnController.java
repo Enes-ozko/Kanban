@@ -9,10 +9,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.view.RedirectView;
-
+import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
-
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.Collection;
 import java.util.Comparator;
 
@@ -31,6 +31,8 @@ public class BoardColumnController {
     }
 
     // Méthode CREATE (conserve ta logique d'ajout en avant-dernière position)
+    // DANS BoardColumnController.java
+
     @PostMapping
     public RedirectView create(
             @PathVariable("boardId") long boardId,
@@ -43,26 +45,40 @@ public class BoardColumnController {
 
         Collection<BoardColumn> existingColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
 
-        // Trouver la colonne avec la position maximale (la dernière colonne)
-        BoardColumn lastColumn = existingColumns.stream()
-                .max(Comparator.comparingInt(BoardColumn::getPosition))
+        // --- NOUVEAU: Logique d'insertion AVANT "DONE" ---
+
+        // 1. Chercher la colonne "Done" (insensible à la casse)
+        BoardColumn doneColumn = existingColumns.stream()
+                .filter(col -> "Done".equalsIgnoreCase(col.getName()))
+                .findFirst()
                 .orElse(null);
 
-        int newPosition;
+        int targetPosition;
 
-        if (lastColumn != null) {
+        if (doneColumn != null) {
+            // Cas 1: "Done" existe. La nouvelle colonne prend la position de "Done".
+            targetPosition = doneColumn.getPosition();
 
-            newPosition = lastColumn.getPosition();
+            // 2. Décaler TOUTES les colonnes dont la position est >= targetPosition (+1)
+            existingColumns.stream()
+                    .filter(col -> col.getPosition() >= targetPosition)
+                    .forEach(col -> {
+                        col.setPosition(col.getPosition() + 1);
+                        repoFactory.getBoardColumnRepo().persist(col);
+                    });
 
-
-            lastColumn.setPosition(lastColumn.getPosition() + 1);
-            repoFactory.getBoardColumnRepo().persist(lastColumn);
         } else {
+            // Cas 2: "Done" n'existe pas. Insérer simplement à la fin.
+            BoardColumn lastColumn = existingColumns.stream()
+                    .max(Comparator.comparingInt(BoardColumn::getPosition))
+                    .orElse(null);
 
-            newPosition = 1;
+            targetPosition = lastColumn != null ? lastColumn.getPosition() + 1 : 1;
         }
 
-        BoardColumn newColumn = new BoardColumn(boardId, name.trim(), newPosition, maxStories);
+        // --- FIN Logique d'insertion AVANT "DONE" ---
+
+        BoardColumn newColumn = new BoardColumn(boardId, name.trim(), targetPosition, maxStories);
         repoFactory.getBoardColumnRepo().persist(newColumn);
 
         return new RedirectView("/boards/" + boardId);
@@ -123,32 +139,44 @@ public class BoardColumnController {
     }
 
 
+    // DANS BoardColumnController.java
+
     @PostMapping("/{columnId}/delete")
     public RedirectView deleteColumn(
             @PathVariable("boardId") long boardId,
-            @PathVariable("columnId") long columnId) {
+            @PathVariable("columnId") long columnId,
+            RedirectAttributes redirectAttributes) { // <--- AJOUTER CECI
 
         BoardColumn columnToDelete = repoFactory.getBoardColumnRepo().find(columnId);
 
-
+        // 1. Vérifications de base
         if (columnToDelete == null || columnToDelete.getBoardId() != boardId) {
             return new RedirectView("/boards/" + boardId);
         }
 
+        // --- RÈGLE MÉTIER : VÉRIFICATION DU CONTENU DE LA COLONNE ---
+        long storyCount = repoFactory.getStoryRepo().countByColumnId(columnId);
+
+        if (storyCount > 0) {
+            // AJOUT DU MESSAGE D'ERREUR EN ANGLAIS COMME DEMANDÉ
+            redirectAttributes.addFlashAttribute("error_message",
+                    "Cannot delete column '" + columnToDelete.getName() + "'. It contains " + storyCount + " stories.");
+
+            return new RedirectView("/boards/" + boardId);
+        }
+        // ----------------------------------------------------
+
         int deletedPosition = columnToDelete.getPosition();
 
-
+        // 2. Suppression et décalage des positions
         repoFactory.getBoardColumnRepo().remove(columnId);
-
 
         Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
 
         allColumns.stream()
-
                 .filter(col -> col.getPosition() > deletedPosition)
                 .forEach(col -> {
                     col.setPosition(col.getPosition() - 1);
-
                     repoFactory.getBoardColumnRepo().persist(col);
                 });
 
@@ -201,3 +229,6 @@ public class BoardColumnController {
         return mav;
     }
 }
+
+
+

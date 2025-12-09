@@ -86,7 +86,7 @@ deploy-docker:
       artifacts: true
   rules:
     - if: '$CI_COMMIT_REF_NAME == "master"'
-    # CORRECTION SYNTAXE ICI
+    # Règle souple pour accepter "release", "release/v1", etc.
     - if: '$CI_COMMIT_REF_NAME =~ /^release.*$/'
   script:
     - |
@@ -116,9 +116,47 @@ deploy-docker:
       cat Dockerfile
       echo "============================="
       
-      # 4. SUPPRESSION DU DOCKERIGNORE (LE FIX EST ICI)
+      # 4. SUPPRESSION DU DOCKERIGNORE (Indispensable pour copier le JAR)
       echo "Suppression du .dockerignore pour autoriser la copie du JAR..."
       rm -f .dockerignore
       
       # 5. Build
       /kaniko/executor --cleanup --registry-mirror docker.cluster.ensisa.uha.fr --context $CI_PROJECT_DIR --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
+
+# ============================
+# 5️⃣ RUN (KUBERNETES)
+# ============================
+deploy_staging:
+  stage: run
+  # CORRECTION : Utilisation de l'image bitnami/kubectl pour avoir la commande kubectl
+  image: bitnami/kubectl:latest
+  environment:
+    name: staging
+  rules:
+    # Règle souple pour accepter "release" tout court
+    - if: '$CI_COMMIT_REF_NAME =~ /^release.*$/'
+  before_script:
+    - kubectl config set-cluster ensisa --server="$K8S_API_URL" --insecure-skip-tls-verify=true
+    - kubectl config set-credentials deployer --token="$K8S_DEPLOY_TOKEN"
+    - kubectl config set-context ensisa --cluster=ensisa --namespace=default --user=deployer
+    - kubectl config use-context ensisa
+  script:
+    - kubectl set image deployment/projest-app projest-app="$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
+
+
+deploy_production:
+  stage: run
+  # CORRECTION : Utilisation de l'image bitnami/kubectl
+  image: bitnami/kubectl:latest
+  environment:
+    name: production
+  only:
+    - master
+  when: manual
+  before_script:
+    - kubectl config set-cluster ensisa --server="$K8S_API_URL" --insecure-skip-tls-verify=true
+    - kubectl config set-credentials deployer --token="$K8S_DEPLOY_TOKEN"
+    - kubectl config set-context ensisa --cluster=ensisa --namespace=default --user=deployer
+    - kubectl config use-context ensisa
+  script:
+    - kubectl set image deployment/projest-app projest-app="$CI_REGISTRY_IMAGE:latest"

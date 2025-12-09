@@ -270,8 +270,14 @@
                     <div style="display: flex; align-items: center; gap: 4px;">
                         <a th:href="@{'/boards/' + ${board.id} + '/columns/edit/' + ${column.id}}" class="btn-ghost" style="padding: 2px 7px; font-size: 13px;">Edit</a>
                         <form th:action="@{'/boards/' + ${board.id} + '/columns/' + ${column.id} + '/delete'}" method="post">
-                            <button type="submit" class="btn-delete-column" onclick="if(!confirm('Delete column?')) return false;">DELETE</button>
+                            <button type="submit"
+                                    class="btn-delete-column"
+                                    title="Supprimer la colonne"
+                                    onclick="if(!confirm('Are you sure you want to delete the column ?')) return false;">
+                                DELETE
+                            </button>
                         </form>
+
                     </div>
                 </div>
 
@@ -314,13 +320,35 @@
     </div>
 </dialog>
 
-<script>
+<script th:inline="javascript">
     document.addEventListener('DOMContentLoaded', () => {
-        let draggedColumnId = null;
-        let draggedStoryId = null;
+
+        // 1. Déclarations (doivent être au début)
         const boardId = document.body.dataset.boardId;
         const columnsContainer = document.querySelector('.columns');
         const errorToast = document.getElementById("errorToast");
+
+        // 2. Injection du message Flash de Spring/Thymeleaf
+        // !! ASSUREZ-VOUS QUE THYMELEAF EST ACTIF SUR LA BALISE SCRIPT !!
+        const serverError = [[${error_message}]];
+
+        let draggedColumnId = null;
+        let draggedStoryId = null;
+
+
+        // 3. Définition de la fonction showToast (Doit précéder son appel)
+        const showToast = (message) => {
+            errorToast.innerText = message;
+            errorToast.className = "toast-notification show";
+            setTimeout(() => { errorToast.className = errorToast.className.replace("show", ""); }, 5000); // 5s pour lire l'erreur serveur
+        };
+
+        // 4. Exécution immédiate du message Flash (doit être après showToast)
+        if (serverError) {
+            showToast(serverError);
+        }
+
+        // --- Le reste du code (updateColumnCounts, syncPlaceholders, Drag & Drop, etc.) ---
 
         const updateColumnCounts = () => {
             document.querySelectorAll('.column').forEach(column => {
@@ -338,13 +366,7 @@
             });
         };
 
-        const showToast = (message) => {
-            errorToast.innerText = message;
-            errorToast.className = "toast-notification show";
-            setTimeout(() => { errorToast.className = errorToast.className.replace("show", ""); }, 3000);
-        };
-
-        // Gestion Drag & Drop Colonnes
+        // Gestion Drag & Drop Colonnes (inchangé)
         document.querySelectorAll('.column').forEach(column => {
             column.addEventListener('dragstart', event => {
                 if (event.target.closest('.story-card')) {
@@ -390,18 +412,13 @@
         });
 
         // Gestion Drag & Drop Stories
-        // Note: l'event listener sur .story-card fonctionne même pour les éléments ajoutés dynamiquement si on recharge la page
-        // Si vous utilisez AJAX pour ajouter des éléments sans recharger, il faudrait utiliser la délégation.
-        // Ici, comme c'est du Server-Side Rendering pur (rechargement), le querySelectorAll suffit au chargement.
         document.querySelectorAll('.story-card').forEach(card => {
             card.addEventListener('dragstart', event => {
-                // IMPORTANT : Si on clique sur un bouton edit/delete, ne pas lancer le drag
                 if (event.target.closest('.story-actions') || event.target.tagName === 'BUTTON' || event.target.tagName === 'A') {
                     event.preventDefault();
                     return;
                 }
                 draggedStoryId = card.dataset.storyId;
-                // Store original column ID to detect same-column moves
                 const originalList = card.closest('.story-list');
                 if (originalList) {
                     card.dataset.originalColumnId = originalList.dataset.columnId;
@@ -417,13 +434,13 @@
         });
 
         document.querySelectorAll('.story-list').forEach(list => {
-            list.addEventListener('dragover', e => { 
-                e.preventDefault(); 
+            list.addEventListener('dragover', e => {
+                e.preventDefault();
                 list.classList.add('drag-over');
             });
             list.addEventListener('dragleave', () => list.classList.remove('drag-over'));
             list.addEventListener('drop', event => {
-                event.preventDefault(); 
+                event.preventDefault();
                 list.classList.remove('drag-over');
                 if (!draggedStoryId) return;
 
@@ -436,37 +453,32 @@
                     const current = list.querySelectorAll('.story-card:not(.dragging)').length;
                     if (max > 0 && current >= max) {
                         showToast(`⚠️ Column limit reached (${current}/${max})`);
-                        draggedStoryId = null; 
+                        draggedStoryId = null;
                         return;
                     }
                 }
 
                 if (card) {
-                    // Calculate position based on drop location
                     const afterElement = getDragAfterElement(list, event.clientY);
                     if (afterElement == null) {
                         list.appendChild(card);
                     } else {
                         list.insertBefore(card, afterElement);
                     }
-                    
-                    // Calculate the new position (index in the list, excluding dragging card)
+
                     const cards = Array.from(list.querySelectorAll('.story-card:not(.dragging)'));
                     const newPosition = cards.indexOf(card);
-                    
-                    syncPlaceholders(); 
+
+                    syncPlaceholders();
                     updateColumnCounts();
-                    
-                    // Send move request with position
+
                     const params = {columnId: targetColumnId};
                     if (isSameColumn) {
-                        // Reordering within same column: send position
                         params.position = newPosition;
                     }
-                    // If moving to different column, position will be set to bottom by backend
-                    
+
                     fetch(`/boards/${boardId}/stories/${draggedStoryId}/move`, {
-                        method: 'POST', 
+                        method: 'POST',
                         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
                         body: new URLSearchParams(params)
                     });
@@ -478,11 +490,11 @@
         // Helper function to find the element after which to insert
         function getDragAfterElement(container, y) {
             const draggableElements = [...container.querySelectorAll('.story-card:not(.dragging)')];
-            
+
             return draggableElements.reduce((closest, child) => {
                 const box = child.getBoundingClientRect();
                 const offset = y - box.top - box.height / 2;
-                
+
                 if (offset < 0 && offset > closest.offset) {
                     return { offset: offset, element: child };
                 } else {
