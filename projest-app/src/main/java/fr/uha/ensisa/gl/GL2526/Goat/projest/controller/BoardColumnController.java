@@ -30,24 +30,22 @@ public class BoardColumnController {
         return mav;
     }
 
-    // Méthode CREATE (conserve ta logique d'ajout en avant-dernière position)
-    // DANS BoardColumnController.java
-
     @PostMapping
     public RedirectView create(
             @PathVariable("boardId") long boardId,
             @RequestParam("name") String name,
             @RequestParam(value = "maxStories", defaultValue = "0") int maxStories) {
 
+        RedirectView redirectView = new RedirectView("/boards/" + boardId);
+        redirectView.setContextRelative(true); // ✅ FIX: Garde le contexte /gl2526...
+
         if (name == null || name.isBlank()) {
-            return new RedirectView("/boards/" + boardId);
+            return redirectView;
         }
 
         Collection<BoardColumn> existingColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
 
-        // --- NOUVEAU: Logique d'insertion AVANT "DONE" ---
-
-        // 1. Chercher la colonne "Done" (insensible à la casse)
+        // --- Logique d'insertion AVANT "DONE" ---
         BoardColumn doneColumn = existingColumns.stream()
                 .filter(col -> "Done".equalsIgnoreCase(col.getName()))
                 .findFirst()
@@ -56,32 +54,24 @@ public class BoardColumnController {
         int targetPosition;
 
         if (doneColumn != null) {
-            // Cas 1: "Done" existe. La nouvelle colonne prend la position de "Done".
             targetPosition = doneColumn.getPosition();
-
-            // 2. Décaler TOUTES les colonnes dont la position est >= targetPosition (+1)
             existingColumns.stream()
                     .filter(col -> col.getPosition() >= targetPosition)
                     .forEach(col -> {
                         col.setPosition(col.getPosition() + 1);
                         repoFactory.getBoardColumnRepo().persist(col);
                     });
-
         } else {
-            // Cas 2: "Done" n'existe pas. Insérer simplement à la fin.
             BoardColumn lastColumn = existingColumns.stream()
                     .max(Comparator.comparingInt(BoardColumn::getPosition))
                     .orElse(null);
-
             targetPosition = lastColumn != null ? lastColumn.getPosition() + 1 : 1;
         }
-
-        // --- FIN Logique d'insertion AVANT "DONE" ---
 
         BoardColumn newColumn = new BoardColumn(boardId, name.trim(), targetPosition, maxStories);
         repoFactory.getBoardColumnRepo().persist(newColumn);
 
-        return new RedirectView("/boards/" + boardId);
+        return redirectView;
     }
 
     @PostMapping("/{columnId}/move")
@@ -90,31 +80,26 @@ public class BoardColumnController {
             @PathVariable("columnId") long columnId,
             @RequestParam("newPosition") int newPosition) {
 
+        RedirectView redirectView = new RedirectView("/boards/" + boardId);
+        redirectView.setContextRelative(true); // ✅ FIX
+
         BoardColumn columnToMove = repoFactory.getBoardColumnRepo().find(columnId);
 
-
         if (columnToMove == null || columnToMove.getBoardId() != boardId) {
-            return new RedirectView("/boards/" + boardId);
+            return redirectView;
         }
 
         int oldPosition = columnToMove.getPosition();
 
-
         if (oldPosition == newPosition) {
-            return new RedirectView("/boards/" + boardId);
+            return redirectView;
         }
 
-
         Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
-
         int maxPosition = allColumns.size();
-
-
         int finalNewPosition = Math.max(1, Math.min(newPosition, maxPosition));
 
-
         if (finalNewPosition < oldPosition) {
-
             allColumns.stream()
                     .filter(col -> col.getPosition() >= finalNewPosition && col.getPosition() < oldPosition)
                     .forEach(col -> {
@@ -122,7 +107,6 @@ public class BoardColumnController {
                         repoFactory.getBoardColumnRepo().persist(col);
                     });
         } else {
-
             allColumns.stream()
                     .filter(col -> col.getPosition() > oldPosition && col.getPosition() <= finalNewPosition)
                     .forEach(col -> {
@@ -131,48 +115,39 @@ public class BoardColumnController {
                     });
         }
 
-
         columnToMove.setPosition(finalNewPosition);
         repoFactory.getBoardColumnRepo().persist(columnToMove);
 
-        return new RedirectView("/boards/" + boardId);
+        return redirectView;
     }
-
-
-    // DANS BoardColumnController.java
 
     @PostMapping("/{columnId}/delete")
     public RedirectView deleteColumn(
             @PathVariable("boardId") long boardId,
             @PathVariable("columnId") long columnId,
-            RedirectAttributes redirectAttributes) { // <--- AJOUTER CECI
+            RedirectAttributes redirectAttributes) {
+
+        RedirectView redirectView = new RedirectView("/boards/" + boardId);
+        redirectView.setContextRelative(true); // ✅ FIX
 
         BoardColumn columnToDelete = repoFactory.getBoardColumnRepo().find(columnId);
 
-        // 1. Vérifications de base
         if (columnToDelete == null || columnToDelete.getBoardId() != boardId) {
-            return new RedirectView("/boards/" + boardId);
+            return redirectView;
         }
 
-        // --- RÈGLE MÉTIER : VÉRIFICATION DU CONTENU DE LA COLONNE ---
         long storyCount = repoFactory.getStoryRepo().countByColumnId(columnId);
 
         if (storyCount > 0) {
-            // AJOUT DU MESSAGE D'ERREUR EN ANGLAIS COMME DEMANDÉ
             redirectAttributes.addFlashAttribute("error_message",
                     "Cannot delete column '" + columnToDelete.getName() + "'. It contains " + storyCount + " stories.");
-
-            return new RedirectView("/boards/" + boardId);
+            return redirectView;
         }
-        // ----------------------------------------------------
 
         int deletedPosition = columnToDelete.getPosition();
-
-        // 2. Suppression et décalage des positions
         repoFactory.getBoardColumnRepo().remove(columnId);
 
         Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
-
         allColumns.stream()
                 .filter(col -> col.getPosition() > deletedPosition)
                 .forEach(col -> {
@@ -180,8 +155,10 @@ public class BoardColumnController {
                     repoFactory.getBoardColumnRepo().persist(col);
                 });
 
-        return new RedirectView("/boards/" + boardId);
+        return redirectView;
     }
+
+    // ⬇️ C'est ICI que tu avais ton problème spécifique ⬇️
     @PostMapping("/{columnId}/edit")
     public RedirectView editColumn(
             @PathVariable("boardId") long boardId,
@@ -189,29 +166,28 @@ public class BoardColumnController {
             @RequestParam("name") String newName,
             @RequestParam(value = "maxStories", defaultValue = "0") int newMaxStories) {
 
+        // ✅ FIX: Création de l'objet RedirectView explicitement pour activer le contextRelative
+        RedirectView redirectView = new RedirectView("/boards/" + boardId);
+        redirectView.setContextRelative(true);
+
         BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId);
 
-
         if (columnToEdit == null || columnToEdit.getBoardId() != boardId) {
-
-            return new RedirectView("/boards/" + boardId);
+            return redirectView;
         }
-
 
         if (newName == null || newName.isBlank()) {
-
-            return new RedirectView("/boards/" + boardId);
+            return redirectView;
         }
-
 
         columnToEdit.setName(newName.trim());
         columnToEdit.setMaxStories(newMaxStories);
 
-
         repoFactory.getBoardColumnRepo().persist(columnToEdit);
 
-        return new RedirectView("/boards/" + boardId);
+        return redirectView;
     }
+
     @GetMapping("/edit/{columnId}")
     public ModelAndView showEditForm(
             @PathVariable("boardId") long boardId,
@@ -220,7 +196,9 @@ public class BoardColumnController {
         BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId);
 
         if (columnToEdit == null || columnToEdit.getBoardId() != boardId) {
-            return new ModelAndView(new RedirectView("/boards/" + boardId));
+            RedirectView redirectView = new RedirectView("/boards/" + boardId);
+            redirectView.setContextRelative(true); // ✅ FIX aussi ici au cas où
+            return new ModelAndView(redirectView);
         }
 
         ModelAndView mav = new ModelAndView("column-edit");
@@ -229,6 +207,3 @@ public class BoardColumnController {
         return mav;
     }
 }
-
-
-
