@@ -211,6 +211,12 @@ deploy-docker:
     - cat app.yml
     - kubectl ${ACTION} -f app.yml
     - kubectl -n $NAMESPACE rollout restart deployment $APP_NAME 2>/dev/null || /bin/true
+    - echo "=== ATTENTE DE 10s POUR LE DEMARRAGE ==="
+    - sleep 10
+    - echo "=== ETAT DES PODS ==="
+    - kubectl -n $NAMESPACE get pods
+    - echo "=== LOGS DE L'APPLICATION ==="
+    - kubectl -n $NAMESPACE logs -l app=$APP_NAME --tail=100 --all-containers=true || echo "Pas de logs disponibles"
 
   artifacts:
     reports:
