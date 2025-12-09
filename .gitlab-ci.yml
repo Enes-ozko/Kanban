@@ -3,7 +3,6 @@ image: maven:3-eclipse-temurin-21-alpine
 before_script:
   - echo '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd"><mirrors><mirror><id>ensisa</id><name>Nexus ENSISA</name><url>https://nexus.cluster.ensisa.uha.fr/repository/maven-public/</url><mirrorOf>*</mirrorOf></mirror></mirrors></settings>' > settings.xml
 
-
 variables:
   MAVEN_CLI_OPTS: "--batch-mode -s settings.xml -Dmaven.repo.local=libs"
 
@@ -58,12 +57,10 @@ integration-test:
     reports:
       junit:
         - "**/target/failsafe-reports/TEST-*.xml"
-    # On sauvegarde le binaire pour le stage suivant
     paths:
       - "**/target/*.jar"
       - "**/target/*.war"
     expire_in: 1 hour
-
 
 static-analysis:
   stage: test
@@ -86,12 +83,10 @@ deploy-docker:
       artifacts: true
   rules:
     - if: '$CI_COMMIT_REF_NAME == "master"'
-    # Règle souple pour accepter "release", "release/v1", etc.
     - if: '$CI_COMMIT_REF_NAME =~ /^release.*$/'
   script:
     - |
       echo "=== DÉBUT DU DEBUG ==="
-      # 1. Recherche du fichier
       WARFILE=$(find projest-app/target -name "projest-app-*.jar" ! -name "original-*.jar" -type f | head -n 1)
       
       if [ -z "$WARFILE" ]; then
@@ -101,11 +96,9 @@ deploy-docker:
       
       echo "✅ Artefact sélectionné : $WARFILE"
       
-      # 2. Authentification
       mkdir -p /kaniko/.docker
       echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
       
-      # 3. Génération du Dockerfile
       echo "FROM eclipse-temurin:21-jre" > Dockerfile
       echo "WORKDIR /app" >> Dockerfile
       echo "EXPOSE 9091" >> Dockerfile
@@ -116,11 +109,9 @@ deploy-docker:
       cat Dockerfile
       echo "============================="
       
-      # 4. SUPPRESSION DU DOCKERIGNORE (Indispensable pour copier le JAR)
       echo "Suppression du .dockerignore pour autoriser la copie du JAR..."
       rm -f .dockerignore
       
-      # 5. Build
       /kaniko/executor --cleanup --registry-mirror docker.cluster.ensisa.uha.fr --context $CI_PROJECT_DIR --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
 
 # ============================
@@ -137,11 +128,15 @@ deploy-docker:
     - kubectl config set-context default --cluster=k8s --user=gitlab-ci
     - kubectl config use-context default
 
-    # Kubernetes deployment file
+    # Variables et Environnement
     - APP_NAME=$(echo "${CI_PROJECT_NAMESPACE}-${CI_PROJECT_NAME}" | tr '[:upper:]' '[:lower:]')
     - NAMESPACE="gitlab-cd-${ENV}"
     - echo "DYNAMIC_URL=https://${ENV}.cluster.ensisa.uha.fr/${APP_NAME}" > deploy.env
+
+    # Secret
     - kubectl -n ${NAMESPACE} create secret docker-registry $APP_NAME-registry-secret --docker-server=${CI_REGISTRY} --docker-username=${CI_DEPLOY_USER} --docker-password=${CI_DEPLOY_PASSWORD} --dry-run -o yaml | kubectl -n ${NAMESPACE} apply -f -
+
+    # Génération du fichier app.yml
     - |
       echo "
       apiVersion: apps/v1
@@ -168,7 +163,7 @@ deploy-docker:
                 env:
                   - name: SERVER_SERVLET_CONTEXT_PATH
                     value: "/$APP_NAME"
-                    - name: SERVER_PORT
+                  - name: SERVER_PORT
                     value: "9091"
                 ports:
                   - name: http
@@ -211,14 +206,15 @@ deploy-docker:
                   port:
                     number: 80
       " > app.yml
-    - cat app.yml
 
-    # Deploy the yml
+    # Debug et Application
+    - cat app.yml
     - kubectl ${ACTION} -f app.yml
     - kubectl -n $NAMESPACE rollout restart deployment $APP_NAME 2>/dev/null || /bin/true
-artifacts:
-  reports:
-    dotenv: deploy.env
+
+  artifacts:
+    reports:
+      dotenv: deploy.env
 
 deploy-staging:
   <<: *kubernetes
