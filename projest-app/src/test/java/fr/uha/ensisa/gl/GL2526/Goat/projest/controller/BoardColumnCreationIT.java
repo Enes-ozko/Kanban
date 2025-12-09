@@ -72,7 +72,6 @@ public class BoardColumnCreationIT {
         );
         boardCard.click();
 
-
         WebElement addColumnLink = driver.findElement(
                 By.xpath("//a[contains(@href, '/columns/new')]"));
         addColumnLink.click();
@@ -102,7 +101,6 @@ public class BoardColumnCreationIT {
         driver.findElement(By.cssSelector("button[type='submit']")).click();
 
         // Entrer dans le board
-        // --- CORRECTION ICI : Cibler le lien parent (a) au lieu du div interne ---
         driver.findElement(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]")).click();
 
         // 2. Création d'une colonne initiale
@@ -142,14 +140,14 @@ public class BoardColumnCreationIT {
         // Retrouver la colonne avec le nouveau nom
         column = driver.findElement(By.xpath("//div[contains(@class, 'column') and .//div[contains(text(), 'ColModifiee')]]"));
 
-        // Cliquer sur DELETE
+        // Cliquer sur DELETE (Bouton car c'est un POST)
         column.findElement(By.xpath(".//button[contains(text(), 'DELETE')]")).click();
 
-        // Gérer l'alerte de confirmation (JavaScript confirm())
+        // Gérer l'alerte de confirmation (JavaScript confirm()) si elle existe
         try {
             driver.switchTo().alert().accept();
         } catch (Exception e) {
-            // Ignorer si l'alerte n'est pas capturée (dépend du driver), mais elle devrait l'être
+            // Ignorer si l'alerte n'est pas capturée (dépend de l'implémentation du bouton delete), le test continue
         }
 
         Thread.sleep(800);
