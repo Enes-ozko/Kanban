@@ -15,6 +15,19 @@ class StoryTest {
         assertEquals(1L, story.getBoardId());
         assertEquals("My Story", story.getName());
         assertEquals(TODO_ID, story.getColumnId());
+        // Vérifie l'initialisation par défaut de la position dans ce constructeur
+        assertEquals(0, story.getPosition());
+    }
+
+    @Test
+    void testConstructorWithPosition() {
+        // Test du constructeur le plus complet (4 arguments)
+        Story story = new Story(1L, "Positioned Story", TODO_ID, 10);
+
+        assertEquals(1L, story.getBoardId());
+        assertEquals("Positioned Story", story.getName());
+        assertEquals(TODO_ID, story.getColumnId());
+        assertEquals(10, story.getPosition());
     }
 
     @Test
@@ -22,6 +35,15 @@ class StoryTest {
         Story story = new Story(1L, "My Story");
 
         assertEquals(BACKLOG_ID, story.getColumnId());
+    }
+
+    @Test
+    void testConstructorNameOnly() {
+        // Test du constructeur simple nom
+        Story story = new Story("Simple Name");
+        assertEquals("Simple Name", story.getName());
+        // Vérifie que l'ID est bien généré
+        assertTrue(story.getId() > 0);
     }
 
     @Test
@@ -35,6 +57,26 @@ class StoryTest {
         assertEquals(50L, story.getId());
         assertEquals(5L, story.getBoardId());
         assertEquals("Name", story.getTitle());
+    }
+
+    @Test
+    void testDescriptionAccessors() {
+        Story story = new Story();
+        assertNull(story.getDescription());
+
+        String desc = "Une description détaillée";
+        story.setDescription(desc);
+
+        assertEquals(desc, story.getDescription());
+    }
+
+    @Test
+    void testPositionAccessors() {
+        Story story = new Story();
+        assertEquals(0, story.getPosition()); // Valeur par défaut int
+
+        story.setPosition(99);
+        assertEquals(99, story.getPosition());
     }
 
     @Test

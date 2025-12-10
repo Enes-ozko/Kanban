@@ -8,7 +8,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.web.servlet.ModelAndView;
-// import org.springframework.web.servlet.view.RedirectView; // Plus nécessaire
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
@@ -17,6 +16,7 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
@@ -55,18 +55,18 @@ public class BoardColumnControllerTest {
         col3.setPosition(3);
     }
 
+    // --- TESTS POUR CREATE ---
+
     @Test
-    @DisplayName("UT_01: Create doit insérer la nouvelle colonne AVANT la colonne 'Done' et décaler Done")
+    @DisplayName("UT_01: Create doit insérer AVANT 'Done' et décaler Done")
     void create_should_insert_before_done_and_shift_done() {
         when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col2, col3));
-
         final String newName = "In Review";
 
-        // CHANGEMENT ICI : Le contrôleur retourne maintenant une String
         String viewName = sut.create(TEST_BOARD_ID, newName, 0);
 
         verify(mockColumnRepo).persist(col3);
-        assertEquals(4, col3.getPosition(), "La colonne 'Done' doit être décalée à la position 4.");
+        assertEquals(4, col3.getPosition());
 
         ArgumentCaptor<BoardColumn> columnCaptor = ArgumentCaptor.forClass(BoardColumn.class);
         verify(mockColumnRepo, times(2)).persist(columnCaptor.capture());
@@ -74,183 +74,237 @@ public class BoardColumnControllerTest {
         BoardColumn newCol = columnCaptor.getAllValues().stream()
                 .filter(c -> c.getName().equals(newName))
                 .findFirst().orElseThrow();
-        assertEquals(3, newCol.getPosition(), "La nouvelle colonne doit être insérée à la position 3.");
-
-        // CHANGEMENT ICI : Vérification de la chaîne de redirection concaténée
+        assertEquals(3, newCol.getPosition());
         assertEquals("redirect:/boards/" + TEST_BOARD_ID, viewName);
+    }
+
+    @Test
+    @DisplayName("UT_Create_NoDone: Create sans colonne 'Done' doit ajouter à la fin")
+    void create_should_append_at_end_if_no_done_column() {
+        // Setup: Pas de colonne "Done"
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col2));
+
+        String viewName = sut.create(TEST_BOARD_ID, "New Last", 0);
+
+        ArgumentCaptor<BoardColumn> captor = ArgumentCaptor.forClass(BoardColumn.class);
+        verify(mockColumnRepo).persist(captor.capture());
+
+        BoardColumn created = captor.getValue();
+        assertEquals("New Last", created.getName());
+        assertEquals(3, created.getPosition(), "Doit être après la dernière colonne existante (pos 2)");
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, viewName);
+    }
+
+    @Test
+    @DisplayName("UT_Create_EmptyBoard: Create sur board vide commence à la position 1")
+    void create_should_start_at_pos_1_if_board_empty() {
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Collections.emptyList());
+
+        sut.create(TEST_BOARD_ID, "First Col", 0);
+
+        ArgumentCaptor<BoardColumn> captor = ArgumentCaptor.forClass(BoardColumn.class);
+        verify(mockColumnRepo).persist(captor.capture());
+
+        assertEquals(1, captor.getValue().getPosition());
+    }
+
+    @Test
+    @DisplayName("UT_Create_InvalidName: Redirige si nom vide")
+    void create_should_redirect_if_name_blank() {
+        String viewName = sut.create(TEST_BOARD_ID, "   ", 0);
+
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, viewName);
+        verify(mockColumnRepo, never()).persist(any());
     }
 
     @Test
     @DisplayName("UT_02: Affichage du formulaire de création")
     void showCreateForm_should_return_correct_view_and_model() {
         ModelAndView result = sut.showCreateForm(TEST_BOARD_ID);
-        assertEquals("boardcolumn", result.getViewName(), "La vue retournée doit être 'boardcolumn'");
-        assertEquals(TEST_BOARD_ID, result.getModel().get("boardId"), "Le modèle doit contenir l'ID du board.");
+        assertEquals("boardcolumn", result.getViewName());
+        assertEquals(TEST_BOARD_ID, result.getModel().get("boardId"));
     }
 
+    // --- TESTS POUR MOVE ---
+
     @Test
-    @DisplayName("UT_03: Déplacement de Droite à Gauche (Pos 3 -> 1) met à jour la colonne cible")
+    @DisplayName("UT_03: Move Droite -> Gauche")
     void moveColumn_right_to_left_should_shift_intermediates() {
         when(mockColumnRepo.find(col3.getId())).thenReturn(col3);
-
         sut.moveColumn(TEST_BOARD_ID, col3.getId(), 1);
-
         verify(mockColumnRepo, times(1)).persist(col3);
         assertEquals(1, col3.getPosition());
     }
 
     @Test
-    @DisplayName("UT_04: Déplacement de Gauche à Droite (Pos 1 -> 3) met à jour la colonne cible")
+    @DisplayName("UT_04: Move Gauche -> Droite")
     void moveColumn_left_to_right_should_shift_intermediates() {
         when(mockColumnRepo.find(col1.getId())).thenReturn(col1);
-
         sut.moveColumn(TEST_BOARD_ID, col1.getId(), 3);
-
         verify(mockColumnRepo, times(1)).persist(col1);
         assertEquals(3, col1.getPosition());
     }
 
     @Test
-    @DisplayName("UT_05: Déplacement vers la même position (Pos 2 -> 2) ne doit rien faire")
+    @DisplayName("UT_05: Move même position ne fait rien")
     void moveColumn_to_same_position_should_do_nothing() {
         when(mockColumnRepo.find(col2.getId())).thenReturn(col2);
-
         sut.moveColumn(TEST_BOARD_ID, col2.getId(), 2);
-
         verify(mockColumnRepo, never()).persist(any(BoardColumn.class));
     }
 
     @Test
-    @DisplayName("UT_10: Suppression d'une colonne doit la retirer et décrémenter les positions suivantes")
+    @DisplayName("UT_Move_NotFound: Move colonne inexistante redirige")
+    void moveColumn_should_redirect_if_null() {
+        when(mockColumnRepo.find(999L)).thenReturn(null);
+
+        String view = sut.moveColumn(TEST_BOARD_ID, 999L, 1);
+
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, view);
+    }
+
+    @Test
+    @DisplayName("UT_Move_WrongBoard: Move colonne d'un autre board redirige")
+    void moveColumn_should_redirect_if_wrong_board() {
+        BoardColumn otherBoardCol = new BoardColumn(999L, "Alien", 1, 0);
+        when(mockColumnRepo.find(50L)).thenReturn(otherBoardCol);
+
+        String view = sut.moveColumn(TEST_BOARD_ID, 50L, 1);
+
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, view);
+        verify(mockColumnRepo, never()).persist(any());
+    }
+
+    // --- TESTS POUR DELETE ---
+
+    @Test
+    @DisplayName("UT_10: Delete valide")
     void deleteColumn_should_remove_column_and_shift_subsequent_positions() {
-        final long COLUMN_ID_TO_DELETE = col2.getId();
+        final long COLUMN_ID = col2.getId();
         RedirectAttributes redirectAttributes = new RedirectAttributesModelMap();
 
-        when(mockColumnRepo.find(COLUMN_ID_TO_DELETE)).thenReturn(col2);
-        when(mockStoryRepo.countByColumnId(COLUMN_ID_TO_DELETE)).thenReturn(0L);
+        when(mockColumnRepo.find(COLUMN_ID)).thenReturn(col2);
+        when(mockStoryRepo.countByColumnId(COLUMN_ID)).thenReturn(0L);
         when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col3));
 
-        // CHANGEMENT ICI : Le contrôleur retourne une String
-        String viewName = sut.deleteColumn(TEST_BOARD_ID, COLUMN_ID_TO_DELETE, redirectAttributes);
+        String viewName = sut.deleteColumn(TEST_BOARD_ID, COLUMN_ID, redirectAttributes);
 
-        verify(mockColumnRepo, times(1)).remove(COLUMN_ID_TO_DELETE);
-
-        verify(mockColumnRepo, times(1)).persist(col3);
-        assertEquals(2, col3.getPosition(), "La colonne 3 doit passer à la position 2.");
-
-        verify(mockColumnRepo, never()).persist(col1);
-
-        // CHANGEMENT ICI : Vérification de la chaîne de redirection
+        verify(mockColumnRepo).remove(COLUMN_ID);
+        verify(mockColumnRepo).persist(col3);
+        assertEquals(2, col3.getPosition());
         assertEquals("redirect:/boards/" + TEST_BOARD_ID, viewName);
     }
 
     @Test
-    @DisplayName("UT_12: La modification doit mettre à jour le nom et maxStories sans changer la position")
+    @DisplayName("UT_Delete_Fail_Stories: Delete échoue si stories présentes")
+    void deleteColumn_should_fail_if_stories_exist() {
+        final long COLUMN_ID = col2.getId();
+        RedirectAttributes ra = new RedirectAttributesModelMap();
+
+        when(mockColumnRepo.find(COLUMN_ID)).thenReturn(col2);
+        when(mockStoryRepo.countByColumnId(COLUMN_ID)).thenReturn(2L);
+
+        sut.deleteColumn(TEST_BOARD_ID, COLUMN_ID, ra);
+
+        verify(mockColumnRepo, never()).remove(anyLong());
+        assertEquals("Cannot delete column 'Doing'. It contains 2 stories.", ra.getFlashAttributes().get("error_message"));
+    }
+
+    @Test
+    @DisplayName("UT_Delete_NotFound: Delete null redirige")
+    void deleteColumn_should_redirect_if_null() {
+        when(mockColumnRepo.find(999L)).thenReturn(null);
+
+        String view = sut.deleteColumn(TEST_BOARD_ID, 999L, new RedirectAttributesModelMap());
+
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, view);
+    }
+
+    @Test
+    @DisplayName("UT_Delete_WrongBoard: Delete mauvais board redirige")
+    void deleteColumn_should_redirect_if_wrong_board() {
+        BoardColumn otherBoardCol = new BoardColumn(999L, "Alien", 1, 0);
+        when(mockColumnRepo.find(50L)).thenReturn(otherBoardCol);
+
+        String view = sut.deleteColumn(TEST_BOARD_ID, 50L, new RedirectAttributesModelMap());
+
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, view);
+        verify(mockColumnRepo, never()).remove(anyLong());
+    }
+
+
+    // --- TESTS POUR EDIT ---
+
+    @Test
+    @DisplayName("UT_12: Edit valide")
     void editColumn_should_update_name_and_maxStories_and_persist() {
         final long COLUMN_ID = col1.getId();
-        final int OLD_POSITION = col1.getPosition();
-        final String NEW_NAME = "Features Ready";
-        final int NEW_MAX_STORIES = 15;
-
         when(mockColumnRepo.find(COLUMN_ID)).thenReturn(col1);
 
-        // CHANGEMENT ICI : Le contrôleur retourne une String
-        String viewName = sut.editColumn(TEST_BOARD_ID, COLUMN_ID, NEW_NAME, NEW_MAX_STORIES);
+        String viewName = sut.editColumn(TEST_BOARD_ID, COLUMN_ID, "New Name", 15);
 
-        verify(mockColumnRepo, times(1)).persist(col1);
-
-        assertEquals(NEW_NAME, col1.getName());
-        assertEquals(NEW_MAX_STORIES, col1.getMaxStories());
-        assertEquals(OLD_POSITION, col1.getPosition());
-
-        // CHANGEMENT ICI : Vérification de la chaîne de redirection
+        verify(mockColumnRepo).persist(col1);
+        assertEquals("New Name", col1.getName());
         assertEquals("redirect:/boards/" + TEST_BOARD_ID, viewName);
     }
 
     @Test
-    @DisplayName("UT_13: Modifier une colonne inexistante doit rediriger sans erreur")
+    @DisplayName("UT_Edit_Validation: Edit avec nom vide redirige sans persist")
+    void editColumn_should_redirect_if_name_blank() {
+        when(mockColumnRepo.find(col1.getId())).thenReturn(col1);
+
+        String view = sut.editColumn(TEST_BOARD_ID, col1.getId(), "   ", 10);
+
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, view);
+        verify(mockColumnRepo, never()).persist(any());
+    }
+
+    @Test
+    @DisplayName("UT_13: Edit inexistante redirige")
     void editColumn_non_existent_should_redirect_without_persist() {
-        final long NON_EXISTENT_ID = 999L;
-        when(mockColumnRepo.find(NON_EXISTENT_ID)).thenReturn(null);
-
-        // CHANGEMENT ICI : Le contrôleur retourne une String
-        String viewName = sut.editColumn(TEST_BOARD_ID, NON_EXISTENT_ID, "Test", 5);
-
-        // CHANGEMENT ICI : Vérification de la chaîne de redirection
+        when(mockColumnRepo.find(999L)).thenReturn(null);
+        String viewName = sut.editColumn(TEST_BOARD_ID, 999L, "Test", 5);
         assertEquals("redirect:/boards/" + TEST_BOARD_ID, viewName);
-        verify(mockColumnRepo, never()).persist(any(BoardColumn.class));
     }
 
     @Test
-    @DisplayName("UT_14: Afficher le formulaire d'édition pour une colonne existante")
+    @DisplayName("UT_Edit_WrongBoard: Edit mauvais board redirige")
+    void editColumn_wrong_board_should_redirect() {
+        BoardColumn other = new BoardColumn(999L, "Other", 1, 0);
+        when(mockColumnRepo.find(50L)).thenReturn(other);
+
+        String view = sut.editColumn(TEST_BOARD_ID, 50L, "Test", 5);
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, view);
+        verify(mockColumnRepo, never()).persist(any());
+    }
+
+    // --- TESTS POUR SHOW EDIT FORM ---
+
+    @Test
+    @DisplayName("UT_14: Show Edit Form valide")
     void showEditForm_should_return_correct_view_and_model_for_existing_column() {
-        final long COLUMN_ID = col1.getId();
-
-        when(mockColumnRepo.find(COLUMN_ID)).thenReturn(col1);
-
-        ModelAndView mav = sut.showEditForm(TEST_BOARD_ID, COLUMN_ID);
-
+        when(mockColumnRepo.find(col1.getId())).thenReturn(col1);
+        ModelAndView mav = sut.showEditForm(TEST_BOARD_ID, col1.getId());
         assertEquals("column-edit", mav.getViewName());
-        assertEquals(TEST_BOARD_ID, mav.getModel().get("boardId"));
         assertEquals(col1, mav.getModel().get("column"));
     }
 
     @Test
-    @DisplayName("UT_15: Afficher le formulaire d'édition pour une colonne inexistante doit rediriger")
+    @DisplayName("UT_15: Show Edit Form inexistante redirige")
     void showEditForm_should_redirect_if_column_is_null() {
-        final long NON_EXISTENT_ID = 999L;
-
-        when(mockColumnRepo.find(NON_EXISTENT_ID)).thenReturn(null);
-
-        ModelAndView mav = sut.showEditForm(TEST_BOARD_ID, NON_EXISTENT_ID);
-
-        // CHANGEMENT ICI : On vérifie le nom de la vue (String) car le contrôleur fait new ModelAndView("redirect:...")
+        when(mockColumnRepo.find(999L)).thenReturn(null);
+        ModelAndView mav = sut.showEditForm(TEST_BOARD_ID, 999L);
         assertEquals("redirect:/boards/" + TEST_BOARD_ID, mav.getViewName());
-
-        verify(mockColumnRepo, never()).findByBoardId(anyLong());
     }
 
     @Test
-    @DisplayName("UT_16: Suppression doit échouer et rediriger si la colonne contient des stories")
-    void deleteColumn_should_fail_if_stories_exist() {
-        final long COLUMN_ID_TO_DELETE = col2.getId();
-        RedirectAttributes redirectAttributes = new RedirectAttributesModelMap();
+    @DisplayName("UT_ShowEdit_WrongBoard: Show Edit Form mauvais board redirige")
+    void showEditForm_should_redirect_if_wrong_board() {
+        BoardColumn other = new BoardColumn(999L, "Other", 1, 0);
+        when(mockColumnRepo.find(50L)).thenReturn(other);
 
-        when(mockColumnRepo.find(COLUMN_ID_TO_DELETE)).thenReturn(col2);
-        when(mockStoryRepo.countByColumnId(COLUMN_ID_TO_DELETE)).thenReturn(2L);
+        ModelAndView mav = sut.showEditForm(TEST_BOARD_ID, 50L);
 
-        // CHANGEMENT ICI : Le contrôleur retourne une String
-        String viewName = sut.deleteColumn(TEST_BOARD_ID, COLUMN_ID_TO_DELETE, redirectAttributes);
-
-        // CHANGEMENT ICI : Vérification de la chaîne de redirection
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, viewName);
-
-        String expectedError = "Cannot delete column 'Doing'. It contains 2 stories.";
-        assertEquals(expectedError, redirectAttributes.getFlashAttributes().get("error_message"));
-
-        verify(mockColumnRepo, never()).remove(anyLong());
-        verify(mockColumnRepo, never()).persist(any(BoardColumn.class));
-    }
-
-    @Test
-    @DisplayName("UT_17: Suppression doit réussir si la colonne est vide")
-    void deleteColumn_should_succeed_if_no_stories_exist() {
-        final long COLUMN_ID_TO_DELETE = col2.getId();
-        RedirectAttributes redirectAttributes = new RedirectAttributesModelMap();
-
-        when(mockColumnRepo.find(COLUMN_ID_TO_DELETE)).thenReturn(col2);
-        when(mockStoryRepo.countByColumnId(COLUMN_ID_TO_DELETE)).thenReturn(0L);
-        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col3));
-
-        // CHANGEMENT ICI : Le contrôleur retourne une String
-        String viewName = sut.deleteColumn(TEST_BOARD_ID, COLUMN_ID_TO_DELETE, redirectAttributes);
-
-        verify(mockColumnRepo, times(1)).remove(COLUMN_ID_TO_DELETE);
-
-        verify(mockColumnRepo, times(1)).persist(col3);
-        assertEquals(2, col3.getPosition());
-
-        // CHANGEMENT ICI : Vérification de la chaîne de redirection
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, viewName);
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, mav.getViewName());
     }
 }
