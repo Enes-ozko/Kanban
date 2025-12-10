@@ -75,14 +75,36 @@
         }
         .board-description-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-soft); margin-bottom: 14px; }
 
-        .columns { display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; padding-bottom: 4px; }
-        .column {
-            min-width: 260px; max-width: 280px; flex: 0 0 auto; border-radius: 16px;
-            background: radial-gradient(circle at top left, rgba(15, 23, 42, 0.93), rgba(15, 23, 42, 0.98));
-            border: 1px solid rgba(148, 163, 184, 0.45); padding: 9px 9px 12px;
+        .board-grid { display: flex; flex-direction: column; gap: 8px; overflow-x: auto; }
+        .grid-row { display: flex; align-items: flex-start; gap: 12px; }
+        .grid-header { position: sticky; top: 0; z-index: 1; backdrop-filter: blur(10px); }
+        .grid-cell { flex: 0 0 auto; }
+        .lane-header { min-width: 160px; }
+        .lane-cell { 
+            min-width: 160px; 
+            font-size: 13px; 
+            font-weight: 600;
+            color: var(--text-main); 
+            padding: 8px 12px;
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 8px;
         }
-        .column.dragging { opacity: 0.45; border-style: dashed; }
-        .column.drag-over-column { border: 2px dashed rgba(129, 140, 248, 0.95); background: rgba(15, 23, 42, 0.7); }
+        .column-header-cell { 
+            min-width: 260px; 
+            max-width: 280px;
+            border-radius: 16px;
+            background: radial-gradient(circle at top left, rgba(15, 23, 42, 0.93), rgba(15, 23, 42, 0.98));
+            border: 1px solid rgba(148, 163, 184, 0.45);
+            padding: 9px 9px 12px;
+        }
+        .column-cell { 
+            min-width: 260px; 
+            max-width: 280px;
+            border-radius: 16px;
+            background: radial-gradient(circle at top left, rgba(15, 23, 42, 0.93), rgba(15, 23, 42, 0.98));
+            border: 1px solid rgba(148, 163, 184, 0.45);
+            padding: 9px 9px 12px;
+        }
 
         .column-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
         .column-title-container { display: flex; align-items: center; gap: 8px; }
@@ -120,7 +142,6 @@
         .story-card:hover {
             border-color: rgba(99, 102, 241, 0.6); /* Petit effet de survol sur la carte */
         }
-
 
         .story-name {
             flex-grow: 1;
@@ -246,67 +267,95 @@
             <span class="icon">▤</span>
             <span>Add column</span>
         </a>
+        <form th:action="@{'/boards/' + ${board.id} + '/swimlanes'}" method="post" style="display: inline-flex; gap: 8px; align-items: center;">
+            <input type="text" 
+                   name="name" 
+                   placeholder="Swimlane name" 
+                   required 
+                   style="padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(148, 163, 184, 0.55); background: rgba(15, 23, 42, 0.7); color: var(--text-main); font-size: 13px; min-width: 150px;">
+            <button type="submit" class="btn-ghost" style="margin: 0;">
+                <span class="icon">━</span>
+                <span>Add swimlane</span>
+            </button>
+        </form>
     </div>
 
     <section class="board-shell">
         <div class="board-description-row">
-            <span>Drag stories between columns to update their status.</span>
+            <span>Drag stories between columns and swimlanes to update their status.</span>
         </div>
 
-        <div class="columns">
-            <div class="column" draggable="true"
-                 th:each="entry : ${columnEntries}"
-                 th:with="column=${entry.key}, stories=${entry.value}"
-                 th:attr="data-column-id=${column.id}, data-column-pos=${column.position}">
-
-                <div class="column-header">
-                    <div class="column-title-container">
-                        <div class="column-title" th:text="${column.name}">Column</div>
-                        <div class="column-count">
-                            <span th:text="${#lists.size(stories)}">0</span>
-                            <span th:if="${column.maxStories > 0}" th:text="' / ' + ${column.maxStories}"></span>
+        <!-- Swimlane × Column grid -->
+        <div class="board-grid">
+            <!-- Header row: empty lane cell + one cell per column -->
+            <div class="grid-row grid-header">
+                <div class="grid-cell lane-header"></div>
+                <div class="grid-cell column-header-cell"
+                     th:each="column : ${allBoardColumns}"
+                     th:attr="data-column-id=${column.id}, data-column-pos=${column.position}, data-max-stories=${column.maxStories}">
+                    <div class="column-header">
+                        <div class="column-title-container">
+                            <div class="column-title" th:text="${column.name}">Column</div>
+                            <div class="column-count"></div>
                         </div>
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 4px;">
-                        <a th:href="@{'/boards/' + ${board.id} + '/columns/edit/' + ${column.id}}" class="btn-ghost" style="padding: 2px 7px; font-size: 13px;">Edit</a>
-                        <form th:action="@{'/boards/' + ${board.id} + '/columns/' + ${column.id} + '/delete'}" method="post">
-                            <button type="submit"
-                                    class="btn-delete-column"
-                                    title="Supprimer la colonne"
-                                    onclick="if(!confirm('Are you sure you want to delete the column ?')) return false;">
-                                DELETE
-                            </button>
-                        </form>
 
-                    </div>
-                </div>
-
-                <div class="story-list" th:attr="data-column-id=${column.id}, data-max-stories=${column.maxStories}">
-                    <div class="story-card"
-                         draggable="true"
-                         th:each="story : ${stories}"
-                         th:attr="data-story-id=${story.id}">
-
-                        <span class="story-name" th:text="${story.name}">Story Name</span>
-
-                        <div class="story-actions">
-                            <button type="button" class="story-btn-view" title="View details"
-                                    th:data-name="${story.name}"
-                                    th:data-desc="${story.description}"
-                                    onclick="openStoryModal(this)">
-                                👁
-                            </button>
-                            <a th:href="@{'/boards/' + ${board.id} + '/stories/' + ${story.id} + '/edit'}"
-                               class="story-btn-edit" title="Edit story">✎</a>
-
-                            <form th:action="@{'/boards/' + ${board.id} + '/stories/' + ${story.id} + '/delete'}"
-                                  method="post" style="display:inline;">
-                                <button type="submit" class="story-btn-delete" title="Delete story"
-                                        onclick="if(!confirm('Delete this story?')) return false;">&times;</button>
+                        <div style="display: flex; align-items: center; gap: 4px;">
+                            <a th:href="@{'/boards/' + ${board.id} + '/columns/edit/' + ${column.id}}" class="btn-ghost" style="padding: 2px 7px; font-size: 13px;">Edit</a>
+                            <form th:action="@{'/boards/' + ${board.id} + '/columns/' + ${column.id} + '/delete'}" method="post">
+                                <button type="submit"
+                                        class="btn-delete-column"
+                                        title="Supprimer la colonne"
+                                        onclick="if(!confirm('Are you sure you want to delete the column ?')) return false;">
+                                    DELETE
+                                </button>
                             </form>
                         </div>
                     </div>
-                    <p class="placeholder" th:if="${#lists.isEmpty(stories)}">No stories yet.</p>
+                </div>
+            </div>
+
+            <!-- One row per swimlane -->
+            <div class="grid-row swimlane-row" th:each="lane : ${swimlanes}"
+                 th:with="laneStories=${storiesBySwimlaneAndColumn.get(lane)}">
+                <!-- Lane name cell -->
+                <div class="grid-cell lane-cell">
+                    <span th:text="${lane.name}">Lane</span>
+                </div>
+
+                <!-- Cells per column for this lane -->
+                <div class="grid-cell column-cell"
+                     th:each="column : ${allBoardColumns}"
+                     th:with="columnStories=${laneStories.get(column)}">
+                    <div class="story-list"
+                         th:attr="data-column-id=${column.id}, data-swimlane-id=${lane.id}, data-max-stories=${column.maxStories}">
+                        <div class="story-card"
+                             draggable="true"
+                             th:each="story : ${columnStories}"
+                             th:attr="data-story-id=${story.id}">
+
+                            <span class="story-name" th:text="${story.name}">Story Name</span>
+
+                            <div class="story-actions">
+                                <button type="button" class="story-btn-view" title="View details"
+                                        th:data-name="${story.name}"
+                                        th:data-desc="${story.description ?: ''}"
+                                        onclick="openStoryModal(this)">
+                                    👁
+                                </button>
+                                <a th:href="@{'/boards/' + ${board.id} + '/stories/' + ${story.id} + '/edit'}"
+                                   class="story-btn-edit" title="Edit story">✎</a>
+
+                                <form th:action="@{'/boards/' + ${board.id} + '/stories/' + ${story.id} + '/delete'}"
+                                      method="post" style="display:inline;">
+                                    <button type="submit" class="story-btn-delete" title="Delete story"
+                                            onclick="if(!confirm('Delete this story?')) return false;">&times;</button>
+                                </form>
+                            </div>
+                        </div>
+                        <p class="placeholder" th:if="${#lists.isEmpty(columnStories)}">
+                            No stories yet.
+                        </p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -325,16 +374,13 @@
 
         // 1. Déclarations (doivent être au début)
         const boardId = document.body.dataset.boardId;
-        const columnsContainer = document.querySelector('.columns');
         const errorToast = document.getElementById("errorToast");
 
         // 2. Injection du message Flash de Spring/Thymeleaf
         // !! ASSUREZ-VOUS QUE THYMELEAF EST ACTIF SUR LA BALISE SCRIPT !!
-        const serverError = [[${error_message}]];
+        const serverError = /*[[${error_message}]]*/ null;
 
-        let draggedColumnId = null;
         let draggedStoryId = null;
-
 
         // 3. Définition de la fonction showToast (Doit précéder son appel)
         const showToast = (message) => {
@@ -351,11 +397,18 @@
         // --- Le reste du code (updateColumnCounts, syncPlaceholders, Drag & Drop, etc.) ---
 
         const updateColumnCounts = () => {
-            document.querySelectorAll('.column').forEach(column => {
-                const list = column.querySelector('.story-list');
-                const count = list.querySelectorAll('.story-card').length;
-                const countSpan = column.querySelector('.column-count span:first-child');
-                if (countSpan) countSpan.innerText = count;
+            document.querySelectorAll('.column-header-cell').forEach(headerCell => {
+                const columnId = headerCell.dataset.columnId;
+                const maxStories = parseInt(headerCell.dataset.maxStories || 0);
+                const totalCards = document.querySelectorAll(`.story-list[data-column-id="${columnId}"] .story-card`).length;
+                const countEl = headerCell.querySelector('.column-count');
+                if (!countEl) return;
+
+                if (maxStories > 0) {
+                    countEl.textContent = `${totalCards} / ${maxStories}`;
+                } else {
+                    countEl.textContent = `${totalCards}`;
+                }
             });
         };
 
@@ -365,51 +418,6 @@
                 if (placeholder) placeholder.style.display = list.querySelector('.story-card') ? 'none' : 'block';
             });
         };
-
-        // Gestion Drag & Drop Colonnes (inchangé)
-        document.querySelectorAll('.column').forEach(column => {
-            column.addEventListener('dragstart', event => {
-                if (event.target.closest('.story-card')) {
-                    event.dataTransfer.effectAllowed = 'none';
-                    return;
-                }
-                draggedColumnId = column.dataset.columnId;
-                column.classList.add('dragging');
-                event.dataTransfer.effectAllowed = 'move';
-                event.dataTransfer.setData('text/plain', draggedColumnId);
-            });
-            column.addEventListener('dragend', () => {
-                column.classList.remove('dragging');
-                document.querySelectorAll('.column').forEach(c => c.classList.remove('drag-over-column'));
-            });
-            column.addEventListener('dragenter', event => {
-                if (column.dataset.columnId !== draggedColumnId) column.classList.add('drag-over-column');
-            });
-            column.addEventListener('dragleave', () => column.classList.remove('drag-over-column'));
-        });
-
-        columnsContainer.addEventListener('dragover', e => e.preventDefault());
-        columnsContainer.addEventListener('drop', event => {
-            if (event.target.closest('.story-list')) return;
-            event.preventDefault();
-            const targetCol = event.target.closest('.column');
-            if (!draggedColumnId || !targetCol) return;
-            const draggedCol = document.querySelector(`[data-column-id="${draggedColumnId}"]`);
-            if (draggedCol === targetCol) { draggedColumnId = null; return; }
-
-            const rect = targetCol.getBoundingClientRect();
-            if (event.clientX < rect.left + rect.width / 2) columnsContainer.insertBefore(draggedCol, targetCol);
-            else columnsContainer.insertBefore(draggedCol, targetCol.nextSibling);
-
-            let pos = 1;
-            columnsContainer.querySelectorAll('.column').forEach(c => c.dataset.columnPos = pos++);
-
-            fetch(`/boards/${boardId}/columns/${draggedColumnId}/move`, {
-                method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-                body: new URLSearchParams({newPosition: parseInt(draggedCol.dataset.columnPos)})
-            });
-            draggedColumnId = null;
-        });
 
         // Gestion Drag & Drop Stories
         document.querySelectorAll('.story-card').forEach(card => {
@@ -422,6 +430,7 @@
                 const originalList = card.closest('.story-list');
                 if (originalList) {
                     card.dataset.originalColumnId = originalList.dataset.columnId;
+                    card.dataset.originalSwimlaneId = originalList.dataset.swimlaneId;
                 }
                 card.classList.add('dragging');
                 event.dataTransfer.effectAllowed = 'move';
@@ -447,9 +456,11 @@
                 const max = parseInt(list.dataset.maxStories || 0);
                 const card = document.querySelector(`[data-story-id="${draggedStoryId}"]`);
                 const targetColumnId = list.dataset.columnId;
-                const isSameColumn = card && card.dataset.originalColumnId === targetColumnId;
+                const targetSwimlaneId = list.dataset.swimlaneId;
+                const isSameCell = card && card.dataset.originalColumnId === targetColumnId 
+                    && card.dataset.originalSwimlaneId === targetSwimlaneId;
 
-                if (!isSameColumn) {
+                if (!isSameCell) {
                     const current = list.querySelectorAll('.story-card:not(.dragging)').length;
                     if (max > 0 && current >= max) {
                         showToast(`⚠️ Column limit reached (${current}/${max})`);
@@ -472,8 +483,11 @@
                     syncPlaceholders();
                     updateColumnCounts();
 
-                    const params = {columnId: targetColumnId};
-                    if (isSameColumn) {
+                    const params = {
+                        columnId: targetColumnId,
+                        swimlaneId: targetSwimlaneId
+                    };
+                    if (isSameCell) {
                         params.position = newPosition;
                     }
 

@@ -4,4 +4,5 @@ public interface RepoFactory {
     StoryRepo getStoryRepo();
     BoardRepo getBoardRepo();
     BoardColumnRepo getBoardColumnRepo();
+    SwimlaneRepo getSwimlaneRepo();
 }
