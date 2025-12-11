@@ -7,6 +7,8 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.BoardColumnRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.BoardRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.SwimlaneRepo;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,6 +40,7 @@ public class StoryControllerTest {
     private BoardRepo boardRepo;
     private BoardColumnRepo columnRepo;
     private StoryRepo storyRepo;
+    private SwimlaneRepo swimlaneRepo;
 
     private final long BOARD_ID = 1L;
 
@@ -46,10 +49,12 @@ public class StoryControllerTest {
         boardRepo = mock(BoardRepo.class);
         columnRepo = mock(BoardColumnRepo.class);
         storyRepo = mock(StoryRepo.class);
+        swimlaneRepo = mock(SwimlaneRepo.class);
 
         when(repoFactory.getBoardRepo()).thenReturn(boardRepo);
         when(repoFactory.getBoardColumnRepo()).thenReturn(columnRepo);
         when(repoFactory.getStoryRepo()).thenReturn(storyRepo);
+        when(repoFactory.getSwimlaneRepo()).thenReturn(swimlaneRepo);
 
         when(boardRepo.find(BOARD_ID)).thenReturn(new Board("Test Board"));
         // Default: no backlog column or backlog without WIP limit (for most tests)
