@@ -3,14 +3,18 @@ package fr.uha.ensisa.gl.GL2526.Goat.projest.controller;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Board;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Story;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.Swimlane;
+
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.BoardColumnRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.BoardRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.SwimlaneRepo;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor; // <-- AJOUT IMPORT
+import org.mockito.ArgumentCaptor; 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -19,7 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.Collections;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals; // <-- AJOUT IMPORT
+import static org.junit.jupiter.api.Assertions.assertEquals; 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
@@ -38,6 +42,7 @@ public class StoryControllerTest {
     private BoardRepo boardRepo;
     private BoardColumnRepo columnRepo;
     private StoryRepo storyRepo;
+    private SwimlaneRepo swimlaneRepo;
 
     private final long BOARD_ID = 1L;
 
@@ -46,15 +51,18 @@ public class StoryControllerTest {
         boardRepo = mock(BoardRepo.class);
         columnRepo = mock(BoardColumnRepo.class);
         storyRepo = mock(StoryRepo.class);
+        swimlaneRepo = mock(SwimlaneRepo.class);
 
         when(repoFactory.getBoardRepo()).thenReturn(boardRepo);
         when(repoFactory.getBoardColumnRepo()).thenReturn(columnRepo);
         when(repoFactory.getStoryRepo()).thenReturn(storyRepo);
+        when(repoFactory.getSwimlaneRepo()).thenReturn(swimlaneRepo);
 
         when(boardRepo.find(BOARD_ID)).thenReturn(new Board("Test Board"));
         // Default: no backlog column or backlog without WIP limit (for most tests)
         when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(Collections.emptyList());
         when(storyRepo.findAll()).thenReturn(Collections.emptyList());
+        when(swimlaneRepo.findByBoardId(BOARD_ID)).thenReturn(Collections.emptyList());
     }
 
 
