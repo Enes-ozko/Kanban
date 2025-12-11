@@ -54,6 +54,23 @@ public class SwimlaneController {
         return new RedirectView("/boards/" + boardId);
     }
 
+    @GetMapping("/edit/{swimlaneId}")
+    public ModelAndView showEditForm(
+            @PathVariable("boardId") long boardId,
+            @PathVariable("swimlaneId") long swimlaneId) {
+
+        Swimlane swimlane = repoFactory.getSwimlaneRepo().find(swimlaneId);
+
+        if (swimlane == null || swimlane.getBoardId() != boardId) {
+            return new ModelAndView("redirect:/boards/" + boardId);
+        }
+
+        ModelAndView mav = new ModelAndView("swimlane-edit");
+        mav.addObject("boardId", boardId);
+        mav.addObject("swimlane", swimlane);
+        return mav;
+    }
+
     @PostMapping("/{swimlaneId}/move")
     public RedirectView moveSwimlane(
             @PathVariable("boardId") long boardId,
@@ -119,6 +136,28 @@ public class SwimlaneController {
                     s.setPosition(s.getPosition() - 1);
                     repoFactory.getSwimlaneRepo().persist(s);
                 });
+
+        return new RedirectView("/boards/" + boardId);
+    }
+
+    @PostMapping("/{swimlaneId}/edit")
+    public RedirectView editSwimlane(
+            @PathVariable("boardId") long boardId,
+            @PathVariable("swimlaneId") long swimlaneId,
+            @RequestParam("name") String newName) {
+
+        Swimlane swimlaneToEdit = repoFactory.getSwimlaneRepo().find(swimlaneId);
+
+        if (swimlaneToEdit == null || swimlaneToEdit.getBoardId() != boardId) {
+            return new RedirectView("/boards/" + boardId);
+        }
+
+        if (newName == null || newName.isBlank()) {
+            return new RedirectView("/boards/" + boardId);
+        }
+
+        swimlaneToEdit.setName(newName.trim());
+        repoFactory.getSwimlaneRepo().persist(swimlaneToEdit);
 
         return new RedirectView("/boards/" + boardId);
     }

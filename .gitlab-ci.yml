@@ -272,3 +272,18 @@ stop-prod:
   rules:
     - if: '$CI_COMMIT_REF_NAME == "master"'
       when: manual
+
+# ============================
+# 6️⃣ PAGES (Rapports Maven)
+# ============================
+pages:
+  stage: deploy
+  script:
+    - mvn $MAVEN_CLI_OPTS site site:stage
+    - mv target/staging public
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "master"'
+    - if: '$CI_COMMIT_REF_NAME =~ /^release.*$/'

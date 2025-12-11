@@ -2,10 +2,16 @@ package fr.uha.ensisa.gl.GL2526.Goat.projest.controller;
 
 import org.junit.jupiter.api.*;
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
 import java.time.Duration;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class BoardColumnCreationIT {
@@ -19,27 +25,25 @@ public class BoardColumnCreationIT {
         host = System.getProperty("host", "localhost");
         port = System.getProperty("servlet.port", "9091");
 
-        String remoteProperty = System.getProperty("selenium.remote.browser");
-        System.out.println("DEBUG: selenium.remote.browser = " + remoteProperty);
-
         ChromeOptions options = new ChromeOptions();
         options.addArguments("--remote-allow-origins=*");
         options.addArguments("--no-sandbox");
         options.addArguments("--disable-dev-shm-usage");
 
+        // Si vous voulez voir le test, assurez-vous de NE PAS être en headless
+        // options.addArguments("--headless=new");
+
+        String remoteProperty = System.getProperty("selenium.remote.browser");
         if (remoteProperty != null && "true".equalsIgnoreCase(remoteProperty)) {
-            System.out.println("DEBUG: Running in REMOTE mode (GitLab)");
             driver = new org.openqa.selenium.remote.RemoteWebDriver(
-                    new java.net.URL("http://selenium:4444"),
-                    options
-            );
+                    new java.net.URL("http://selenium:4444"), options);
         } else {
-            System.out.println("DEBUG: Running in LOCAL mode");
             io.github.bonigarcia.wdm.WebDriverManager.chromedriver().setup();
             driver = new org.openqa.selenium.chrome.ChromeDriver(options);
         }
 
         driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(5));
+        driver.manage().window().maximize();
     }
 
     @AfterAll
@@ -54,105 +58,192 @@ public class BoardColumnCreationIT {
     }
 
     @Test
-    @DisplayName("IT_01: Le flux de création de colonne doit réussir et la colonne doit s'afficher")
+    @DisplayName("IT_01: Création et Affichage")
     public void testColumnCreationAndDisplay() throws InterruptedException {
-
-        System.out.println("Attente de 2 secondes pour assurer le démarrage...");
-        Thread.sleep(2000);
-
+        // (Code inchangé, voir versions précédentes pour gain de place)
         driver.get(getBaseUrl() + "/boards");
-
-        String uniqueBoardName = "IT Board " + System.currentTimeMillis();
-
+        String uniqueBoardName = "IT Board 1 " + System.currentTimeMillis();
         driver.findElement(By.name("name")).sendKeys(uniqueBoardName);
         driver.findElement(By.cssSelector("button[type='submit']")).click();
-
-        WebElement boardCard = driver.findElement(
-                By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + uniqueBoardName + "')]]")
-        );
-        boardCard.click();
-
-        WebElement addColumnLink = driver.findElement(
-                By.xpath("//a[contains(@href, '/columns/new')]"));
-        addColumnLink.click();
-
-        final String newColumnName = "Ma Colonne Test";
-
-        driver.findElement(By.name("name")).sendKeys(newColumnName);
-
+        driver.findElement(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + uniqueBoardName + "')]]")).click();
+        driver.findElement(By.xpath("//a[contains(@href, '/columns/new')]")).click();
+        driver.findElement(By.name("name")).sendKeys("Ma Colonne Test");
         driver.findElement(By.xpath("//button[@type='submit']")).click();
-
-        WebElement newColumnElement = driver.findElement(
-                By.xpath("//div[contains(@class, 'column-title') and contains(text(), '" + newColumnName + "')]")
-        );
-
-        Assertions.assertNotNull(newColumnElement,
-                "La colonne '" + newColumnName + "' n'a pas été trouvée sur la page du Board.");
+        Assertions.assertNotNull(driver.findElement(By.xpath("//div[contains(@class, 'column-title') and contains(text(), 'Ma Colonne Test')]")));
     }
 
-    // --- NOUVEAU TEST POUR COUVRIR EDIT & DELETE ---
     @Test
-    @DisplayName("IT_02: Cycle de vie complet (Edition et Suppression) pour augmenter la couverture")
+    @DisplayName("IT_02: Edition et Suppression")
     public void testColumnLifecycle_EditAndDelete() throws InterruptedException {
-        // 1. Préparation : Créer un board dédié
+        // (Code inchangé)
         driver.get(getBaseUrl() + "/boards");
         String boardName = "IT Lifecycle " + System.currentTimeMillis();
         driver.findElement(By.name("name")).sendKeys(boardName);
         driver.findElement(By.cssSelector("button[type='submit']")).click();
-
-        // Entrer dans le board
         driver.findElement(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]")).click();
-
-        // 2. Création d'une colonne initiale
         driver.findElement(By.xpath("//a[contains(@href, '/columns/new')]")).click();
-        String colName = "ColOriginale";
-        driver.findElement(By.name("name")).sendKeys(colName);
+        driver.findElement(By.name("name")).sendKeys("ColOriginale");
         driver.findElement(By.xpath("//button[@type='submit']")).click();
 
-        // 3. EDITION
-        // Trouver la colonne créée
-        WebElement column = driver.findElement(By.xpath("//div[contains(@class, 'column') and .//div[contains(text(), '" + colName + "')]]"));
-        // Cliquer sur le bouton Edit de cette colonne
+        WebElement column = driver.findElement(By.xpath("//div[contains(@class, 'column') and .//div[contains(text(), 'ColOriginale')]]"));
         column.findElement(By.xpath(".//a[contains(text(), 'Edit')]")).click();
 
-        // Vérifier qu'on est sur la page d'édition
-        Assertions.assertTrue(driver.getCurrentUrl().contains("/edit"), "Devrait être sur la page d'édition");
-
-        // Changer le nom et maxStories
-        WebElement nameInput = driver.findElement(By.name("name"));
-        nameInput.clear();
-        nameInput.sendKeys("ColModifiee");
-
-        WebElement maxInput = driver.findElement(By.name("maxStories"));
-        maxInput.clear();
-        maxInput.sendKeys("5");
-
+        driver.findElement(By.name("name")).clear();
+        driver.findElement(By.name("name")).sendKeys("ColModifiee");
         driver.findElement(By.xpath("//button[@type='submit']")).click();
+        Thread.sleep(500);
 
-        Thread.sleep(500); // Petit délai pour le rechargement
-
-        // Vérification Modifications
-        String pageSource = driver.getPageSource();
-        Assertions.assertTrue(pageSource.contains("ColModifiee"), "Le nom de la colonne aurait dû changer");
-        Assertions.assertTrue(pageSource.contains("/ 5"), "La limite max aurait dû s'afficher (ex: '0 / 5')");
-
-        // 4. SUPPRESSION
-        // Retrouver la colonne avec le nouveau nom
         column = driver.findElement(By.xpath("//div[contains(@class, 'column') and .//div[contains(text(), 'ColModifiee')]]"));
-
-        // Cliquer sur DELETE (Bouton car c'est un POST)
         column.findElement(By.xpath(".//button[contains(text(), 'DELETE')]")).click();
+        try { driver.switchTo().alert().accept(); } catch (Exception e) {}
+        Thread.sleep(500);
+        Assertions.assertFalse(driver.getPageSource().contains("ColModifiee"));
+    }
 
-        // Gérer l'alerte de confirmation (JavaScript confirm()) si elle existe
-        try {
-            driver.switchTo().alert().accept();
-        } catch (Exception e) {
-            // Ignorer si l'alerte n'est pas capturée (dépend de l'implémentation du bouton delete), le test continue
+    // --- TEST 3 : DRAG AND DROP VISUEL ET ROBUSTE ---
+    @Test
+    @DisplayName("IT_03: Déplacement de colonne par Drag and Drop")
+    public void testColumnMove_DragAndDrop() throws InterruptedException {
+        // 1. Setup Board
+        driver.get(getBaseUrl() + "/boards");
+        String boardName = "DnD Cols " + System.currentTimeMillis();
+        driver.findElement(By.name("name")).sendKeys(boardName);
+        driver.findElement(By.cssSelector("button[type='submit']")).click();
+
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebElement boardCard = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]")
+        ));
+        boardCard.click();
+
+        // 2. Créer 2 colonnes personnalisées
+        createColumnSafe("Col A");
+        createColumnSafe("Col B");
+
+        // 3. Attendre l'affichage correct (contournement problème CSS majuscule)
+        wait.until(d -> {
+            List<WebElement> cols = d.findElements(By.cssSelector(".column .column-title"));
+            String allText = cols.stream()
+                    .map(WebElement::getText)
+                    .map(String::toUpperCase)
+                    .collect(Collectors.joining(", "));
+            return allText.contains("COL A") && allText.contains("COL B");
+        });
+
+        // 4. Identifier Source et Cible et leurs Index
+        List<WebElement> columns = driver.findElements(By.cssSelector(".column"));
+        WebElement colA = null;
+        WebElement colB = null;
+        int indexA = -1;
+        int indexB = -1;
+
+        for (int i = 0; i < columns.size(); i++) {
+            String text = columns.get(i).getText().toUpperCase();
+            if (text.contains("COL A")) { colA = columns.get(i); indexA = i; }
+            if (text.contains("COL B")) { colB = columns.get(i); indexB = i; }
         }
 
-        Thread.sleep(800);
+        Assertions.assertNotNull(colA, "Col A non trouvée");
+        Assertions.assertNotNull(colB, "Col B non trouvée");
 
-        // Vérification Suppression
-        Assertions.assertFalse(driver.getPageSource().contains("ColModifiee"), "La colonne aurait dû être supprimée du board");
+        // 5. Scroll et Mise en évidence visuelle (POUR VOS YEUX)
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        js.executeScript("arguments[0].scrollIntoView({block: 'center'});", colA);
+
+        // On determine le mouvement
+        boolean movingBtoA = (indexA < indexB);
+        WebElement source, target;
+        double dropPositionRatio;
+
+        if (movingBtoA) {
+            // Cas B (droite) vers A (gauche)
+            // On veut que B passe AVANT A.
+            // On doit dropper sur la partie GAUCHE de A.
+            System.out.println("DEBUG: Déplacement Droite -> Gauche (B vers A)");
+            source = colB;
+            target = colA;
+            dropPositionRatio = 0.25; // 25% de la largeur (Gauche)
+        } else {
+            // Cas A (gauche) vers B (droite)
+            // On veut que A passe APRES B.
+            // On doit dropper sur la partie DROITE de B.
+            System.out.println("DEBUG: Déplacement Gauche -> Droite (A vers B)");
+            source = colA;
+            target = colB;
+            dropPositionRatio = 0.75; // 75% de la largeur (Droite)
+        }
+
+        // --- VISUEL : Coloriage des éléments avant le mouvement ---
+        js.executeScript("arguments[0].style.border='5px solid red'; arguments[0].style.backgroundColor='#ffebee';", source);
+        js.executeScript("arguments[0].style.border='5px solid green'; arguments[0].style.backgroundColor='#e8f5e9';", target);
+
+        System.out.println("--- PAUSE DE 2 SECONDES : REGARDEZ LES BORDURES ROUGE ET VERTE ---");
+        Thread.sleep(2000); // Pause pour que vous voyiez qui est qui
+
+        // 6. Script JS de Drag & Drop avec calcul dynamique de la cible
+        String dndScriptWithCoordinates =
+                "var src = arguments[0];" +
+                        "var tgt = arguments[1];" +
+                        "var ratio = arguments[2];" + // On passe le ratio (0.25 ou 0.75)
+                        "var dataTransfer = new DataTransfer();" +
+                        "var rect = tgt.getBoundingClientRect();" +
+
+                        // Calcul précis de X selon si on veut insérer avant ou après
+                        "var x = rect.left + (rect.width * ratio);" +
+                        "var y = rect.top + (rect.height / 2);" +
+
+                        "var emit = function(event, element, clientX, clientY) {" +
+                        "    var evt = new MouseEvent(event, {" +
+                        "        bubbles: true, cancelable: true, view: window," +
+                        "        clientX: clientX, clientY: clientY" +
+                        "    });" +
+                        "    evt.dataTransfer = dataTransfer;" +
+                        "    element.dispatchEvent(evt);" +
+                        "};" +
+
+                        "emit('dragstart', src, x, y);" +
+                        "emit('dragenter', tgt, x, y);" +
+                        "emit('dragover', tgt, x, y);" + // C'est ici que board.html vérifie le clientX
+                        "emit('drop', tgt, x, y);" +
+                        "emit('dragend', src, x, y);";
+
+        js.executeScript(dndScriptWithCoordinates, source, target, dropPositionRatio);
+
+        // --- PAUSE DE 2 SECONDES : REGARDEZ LE RÉSULTAT ---
+        System.out.println("--- PAUSE DE 2 SECONDES : LE MOUVEMENT A EU LIEU ---");
+        Thread.sleep(2000);
+
+        // 7. Vérification
+        List<WebElement> columnsAfter = driver.findElements(By.cssSelector(".column"));
+        int newIndexA = -1, newIndexB = -1;
+
+        for (int i = 0; i < columnsAfter.size(); i++) {
+            String text = columnsAfter.get(i).getText().toUpperCase();
+            if (text.contains("COL A")) newIndexA = i;
+            if (text.contains("COL B")) newIndexB = i;
+        }
+
+        System.out.println("DEBUG: Index finaux -> A: " + newIndexA + ", B: " + newIndexB);
+
+        if (movingBtoA) {
+            Assertions.assertTrue(newIndexB < newIndexA, "ERREUR VISUELLE : Col B aurait du passer à GAUCHE de Col A");
+        } else {
+            Assertions.assertTrue(newIndexA > newIndexB, "ERREUR VISUELLE : Col A aurait du passer à DROITE de Col B");
+        }
+    }
+
+    private void createColumnSafe(String name) {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
+
+        WebElement btn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@href, '/columns/new')]")));
+        btn.click();
+
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("name"))).sendKeys(name);
+        driver.findElement(By.xpath("//button[@type='submit']")).click();
+
+        // Attente robuste du titre
+        wait.until(ExpectedConditions.presenceOfElementLocated(
+                By.xpath("//div[contains(@class, 'column-title') and contains(text(), '" + name + "')]")
+        ));
     }
 }

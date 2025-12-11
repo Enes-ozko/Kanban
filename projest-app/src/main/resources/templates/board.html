@@ -96,6 +96,7 @@
             background: radial-gradient(circle at top left, rgba(15, 23, 42, 0.93), rgba(15, 23, 42, 0.98));
             border: 1px solid rgba(148, 163, 184, 0.45);
             padding: 9px 9px 12px;
+            cursor: grab;
         }
         .column-cell { 
             min-width: 260px; 
@@ -292,7 +293,9 @@
                 <div class="grid-cell lane-header"></div>
                 <div class="grid-cell column-header-cell"
                      th:each="column : ${allBoardColumns}"
-                     th:attr="data-column-id=${column.id}, data-column-pos=${column.position}, data-max-stories=${column.maxStories}">
+                     th:attr="data-column-id=${column.id}, data-column-pos=${column.position}, data-max-stories=${column.maxStories}"
+                     draggable="true">
+
                     <div class="column-header">
                         <div class="column-title-container">
                             <div class="column-title" th:text="${column.name}">Column</div>
@@ -316,16 +319,29 @@
 
             <!-- One row per swimlane -->
             <div class="grid-row swimlane-row" th:each="lane : ${swimlanes}"
-                 th:with="laneStories=${storiesBySwimlaneAndColumn.get(lane)}">
-                <!-- Lane name cell -->
-                <div class="grid-cell lane-cell">
-                    <span th:text="${lane.name}">Lane</span>
+                 th:with="laneStories=${storiesBySwimlaneAndColumn.get(lane)}"
+                 th:attr="data-swimlane-id=${lane.id}">
+                <!-- Lane name cell (draggable for lane reordering) -->
+                <div class="grid-cell lane-cell" th:attr="data-swimlane-id=${lane.id}" draggable="true">
+                    <span class="lane-name" th:text="${lane.name}">Lane</span>
+                    <div class="story-actions">
+                        <a class="story-btn-edit"
+                           title="Edit swimlane"
+                           th:href="@{'/boards/' + ${board.id} + '/swimlanes/edit/' + ${lane.id}}">✎</a>
+                        <form th:action="@{'/boards/' + ${board.id} + '/swimlanes/' + ${lane.id} + '/delete'}"
+                              method="post" style="display:inline;">
+                            <button type="submit" class="story-btn-delete" title="Delete swimlane"
+                                    onclick="if(!confirm('Delete this swimlane?')) return false;">&times;</button>
+                        </form>
+                    </div>
                 </div>
 
                 <!-- Cells per column for this lane -->
                 <div class="grid-cell column-cell"
                      th:each="column : ${allBoardColumns}"
-                     th:with="columnStories=${laneStories.get(column)}">
+                     th:with="columnStories=${laneStories.get(column)}"
+                     th:attr="data-column-id=${column.id}">
+
                     <div class="story-list"
                          th:attr="data-column-id=${column.id}, data-swimlane-id=${lane.id}, data-max-stories=${column.maxStories}">
                         <div class="story-card"
@@ -517,8 +533,188 @@
             }, { offset: Number.NEGATIVE_INFINITY }).element;
         }
 
+        // Helper function to find the header cell after which to insert a dragged column (horizontal)
+        function getColumnAfterElement(container, x) {
+            const draggableColumns = [...container.querySelectorAll('.column-header-cell:not(.dragging-column)')];
+
+            return draggableColumns.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = x - box.left - box.width / 2;
+
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset: offset, element: child };
+                } else {
+                    return closest;
+                }
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        // Drag & Drop for columns (reorder horizontally)
+        let draggedColumnId = null;
+
+        const headerRow = document.querySelector('.grid-row.grid-header');
+        const swimlaneRows = document.querySelectorAll('.grid-row.swimlane-row');
+
+        if (headerRow) {
+            headerRow.querySelectorAll('.column-header-cell').forEach(headerCell => {
+                headerCell.addEventListener('dragstart', event => {
+                    draggedColumnId = headerCell.dataset.columnId;
+                    headerCell.classList.add('dragging-column');
+                    event.dataTransfer.effectAllowed = 'move';
+                });
+
+                headerCell.addEventListener('dragend', () => {
+                    headerCell.classList.remove('dragging-column');
+                });
+            });
+
+            headerRow.addEventListener('dragover', event => {
+                if (!draggedColumnId) return;
+                event.preventDefault();
+
+                const afterElement = getColumnAfterElement(headerRow, event.clientX);
+                const draggedHeader = headerRow.querySelector(`.column-header-cell[data-column-id="${draggedColumnId}"]`);
+                if (!draggedHeader) return;
+
+                if (afterElement == null) {
+                    headerRow.appendChild(draggedHeader);
+                } else if (afterElement !== draggedHeader) {
+                    headerRow.insertBefore(draggedHeader, afterElement);
+                }
+            });
+
+            headerRow.addEventListener('drop', () => {
+                if (!draggedColumnId) return;
+
+                const headerOrder = Array.from(headerRow.querySelectorAll('.column-header-cell'))
+                    .map(cell => cell.dataset.columnId);
+
+                // Reorder each swimlane's column cells to match the new header order
+                swimlaneRows.forEach(row => {
+                    const allColumnCells = Array.from(row.querySelectorAll('.column-cell'));
+
+                    const cellByColumnId = new Map();
+                    allColumnCells.forEach(cell => {
+                        const colId = cell.dataset.columnId || (cell.querySelector('.story-list') && cell.querySelector('.story-list').dataset.columnId);
+                        if (colId) {
+                            cellByColumnId.set(colId, cell);
+                        }
+                    });
+
+                    allColumnCells.forEach(cell => {
+                        row.removeChild(cell);
+                    });
+
+                    headerOrder.forEach(colId => {
+                        const cell = cellByColumnId.get(colId);
+                        if (cell) {
+                            row.appendChild(cell);
+                        }
+                    });
+                });
+
+                // Compute new position (1-based) for the dragged column
+                const newPosition = headerOrder.indexOf(draggedColumnId) + 1;
+
+                if (newPosition > 0) {
+                    fetch(`/boards/${boardId}/columns/${draggedColumnId}/move`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: new URLSearchParams({ newPosition })
+                    }).catch(() => {
+                        // Optionally show an error toast if needed
+                    });
+                }
+
+                draggedColumnId = null;
+                updateColumnCounts();
+            });
+        }
+
+        // Drag & Drop for swimlanes (reorder vertically)
+        let draggedSwimlaneId = null;
+
+        const boardGrid = document.querySelector('.board-grid');
+        const swimlaneRowsForDnD = Array.from(document.querySelectorAll('.grid-row.swimlane-row'));
+
+        const getSwimlaneAfterElement = (container, y) => {
+            const rows = [...container.querySelectorAll('.swimlane-row:not(.dragging-swimlane)')];
+            return rows.reduce((closest, row) => {
+                const box = row.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset: offset, element: row };
+                } else {
+                    return closest;
+                }
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        };
+
+        swimlaneRowsForDnD.forEach(row => {
+            const laneCell = row.querySelector('.lane-cell');
+            if (!laneCell) return;
+
+            laneCell.addEventListener('dragstart', event => {
+                // Do not start drag when clicking buttons/links inside the lane header
+                if (event.target.closest('button') || event.target.closest('a')) {
+                    event.preventDefault();
+                    return;
+                }
+
+                const laneId = row.dataset.swimlaneId;
+                if (!laneId) return;
+                draggedSwimlaneId = laneId;
+                row.classList.add('dragging-swimlane');
+                event.dataTransfer.effectAllowed = 'move';
+            });
+
+            laneCell.addEventListener('dragend', () => {
+                row.classList.remove('dragging-swimlane');
+            });
+        });
+
+        if (boardGrid) {
+            boardGrid.addEventListener('dragover', event => {
+                if (!draggedSwimlaneId) return;
+                event.preventDefault();
+
+                const afterRow = getSwimlaneAfterElement(boardGrid, event.clientY);
+                const draggedRow = document.querySelector(`.swimlane-row[data-swimlane-id="${draggedSwimlaneId}"]`);
+                if (!draggedRow) return;
+
+                if (afterRow == null) {
+                    boardGrid.appendChild(draggedRow);
+                } else if (afterRow !== draggedRow) {
+                    boardGrid.insertBefore(draggedRow, afterRow);
+                }
+            });
+
+            boardGrid.addEventListener('drop', () => {
+                if (!draggedSwimlaneId) return;
+
+                const order = Array.from(boardGrid.querySelectorAll('.swimlane-row'))
+                    .map(row => row.dataset.swimlaneId);
+
+                const newPosition = order.indexOf(draggedSwimlaneId) + 1;
+
+                if (newPosition > 0) {
+                    fetch(`/boards/${boardId}/swimlanes/${draggedSwimlaneId}/move`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: new URLSearchParams({ newPosition })
+                    }).catch(() => {
+                        // ignore for now
+                    });
+                }
+
+                draggedSwimlaneId = null;
+            });
+        }
+
         syncPlaceholders(); updateColumnCounts();
     });
+
     function openStoryModal(button) {
         const modal = document.getElementById('storyModal');
         const title = document.getElementById('modalTitle');

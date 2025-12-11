@@ -3,6 +3,7 @@ package fr.uha.ensisa.gl.GL2526.Goat.projest.controller;
 import io.github.bonigarcia.wdm.WebDriverManager;
 import org.junit.jupiter.api.*;
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor; // Ajout import
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeOptions;
@@ -148,5 +149,73 @@ public class StoryControllerIT {
 
         assertFalse(driver.getPageSource().contains("Story Modifiée"),
                 "La story devrait être supprimée");
+    }
+
+    // --- NOUVEAU TEST : DRAG AND DROP ---
+    @Test
+    @DisplayName("IT_Story_DnD: Vérifie le déplacement d'une story par Drag and Drop")
+    public void testStoryMove_DragAndDrop() throws InterruptedException {
+        // 1. Préparation : Créer un Board
+        driver.get(getBaseUrl() + "/boards");
+        String boardName = "DnD Board " + System.currentTimeMillis();
+        driver.findElement(By.name("name")).sendKeys(boardName);
+        driver.findElement(By.cssSelector("button[type='submit']")).click();
+
+        // Entrer dans le board
+        driver.findElement(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]")).click();
+
+        // 2. Créer une Story dans la première colonne (par défaut BACKLOG)
+        driver.findElement(By.xpath("//a[contains(@href, '/stories/new')]")).click();
+        driver.findElement(By.name("name")).sendKeys("Story Moving");
+        driver.findElement(By.cssSelector("button[type='submit']")).click();
+
+        Thread.sleep(1000); // Attendre affichage
+
+        // 3. Identification des éléments
+        // Colonne 1 (Source) : BACKLOG
+        WebElement sourceColumnList = driver.findElement(By.xpath("(//div[contains(@class, 'story-list')])[1]"));
+        // Story à bouger
+        WebElement storyCard = sourceColumnList.findElement(By.xpath(".//div[contains(@class, 'story-card') and .//span[contains(text(), 'Story Moving')]]"));
+
+        // Colonne 2 (Cible) : TODO (selon l'ordre par défaut)
+        WebElement targetColumnList = driver.findElement(By.xpath("(//div[contains(@class, 'story-list')])[2]"));
+
+        // 4. Action Drag and Drop (Simulation JS nécessaire pour HTML5 DnD)
+        // Selenium Actions standard échoue souvent sur le DnD HTML5 natif car dataTransfer n'est pas accessible.
+        // On utilise un script JS pour simuler l'événement drop complet.
+
+        String dndScript =
+                "var src=arguments[0], tgt=arguments[1];" +
+                        "var dataTransfer = {" +
+                        "   dropEffect: '', effectAllowed: 'all', files: [], items: {}, types: []," +
+                        "   setData: function(format, data) { this.items[format] = data; this.types.push(format); }," +
+                        "   getData: function(format) { return this.items[format]; }," +
+                        "   clearData: function(format) {}" +
+                        "};" +
+                        "var emit = function(event, target) {" +
+                        "   var evt = document.createEvent('Event');" +
+                        "   evt.initEvent(event, true, false);" +
+                        "   evt.dataTransfer = dataTransfer;" +
+                        "   target.dispatchEvent(evt);" +
+                        "};" +
+                        "emit('dragstart', src);" +
+                        "emit('dragenter', tgt);" +
+                        "emit('dragover', tgt);" +
+                        "emit('drop', tgt);" +
+                        "emit('dragend', src);";
+
+        ((JavascriptExecutor)driver).executeScript(dndScript, storyCard, targetColumnList);
+
+        Thread.sleep(1000); // Attendre la fin de la requête fetch et le rendu DOM
+
+        // 5. Vérification
+        // La story doit maintenant être enfant de la liste de la Colonne 2
+        WebElement movedStory = targetColumnList.findElement(By.xpath(".//div[contains(@class, 'story-card') and .//span[contains(text(), 'Story Moving')]]"));
+
+        assertNotNull(movedStory, "La story aurait dû être déplacée dans la deuxième colonne");
+
+        // Vérifier qu'elle n'est plus dans la colonne 1 (optionnel, mais robuste)
+        boolean existsInSource = !sourceColumnList.findElements(By.xpath(".//div[contains(@class, 'story-card') and .//span[contains(text(), 'Story Moving')]]")).isEmpty();
+        assertFalse(existsInSource, "La story ne devrait plus être dans la colonne source");
     }
 }
