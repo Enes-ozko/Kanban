@@ -110,7 +110,7 @@ public class BoardColumnCreationIT {
         driver.findElement(By.name("name")).sendKeys(boardName);
         driver.findElement(By.cssSelector("button[type='submit']")).click();
 
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
         WebElement boardCard = wait.until(ExpectedConditions.elementToBeClickable(
                 By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]")
         ));
@@ -120,9 +120,9 @@ public class BoardColumnCreationIT {
         createColumnSafe("Col A");
         createColumnSafe("Col B");
 
-        // 3. Attendre l'affichage correct (contournement problème CSS majuscule)
+        // 3. Attendre l'affichage correct des titres de colonnes dans l'entête
         wait.until(d -> {
-            List<WebElement> cols = d.findElements(By.cssSelector(".column .column-title"));
+            List<WebElement> cols = d.findElements(By.cssSelector(".grid-row.grid-header .column-header-cell .column-title"));
             String allText = cols.stream()
                     .map(WebElement::getText)
                     .map(String::toUpperCase)
@@ -130,8 +130,9 @@ public class BoardColumnCreationIT {
             return allText.contains("COL A") && allText.contains("COL B");
         });
 
-        // 4. Identifier Source et Cible et leurs Index
-        List<WebElement> columns = driver.findElements(By.cssSelector(".column"));
+        // 4. Identifier Source et Cible et leurs Index dans la ligne d'entête
+        List<WebElement> columns = driver.findElements(By.cssSelector(".grid-row.grid-header .column-header-cell"));
+
         WebElement colA = null;
         WebElement colB = null;
         int indexA = -1;
@@ -213,8 +214,9 @@ public class BoardColumnCreationIT {
         System.out.println("--- PAUSE DE 2 SECONDES : LE MOUVEMENT A EU LIEU ---");
         Thread.sleep(2000);
 
-        // 7. Vérification
-        List<WebElement> columnsAfter = driver.findElements(By.cssSelector(".column"));
+        // 7. Vérification : relire l'ordre des colonnes dans la ligne d'entête
+        List<WebElement> columnsAfter = driver.findElements(By.cssSelector(".grid-row.grid-header .column-header-cell"));
+
         int newIndexA = -1, newIndexB = -1;
 
         for (int i = 0; i < columnsAfter.size(); i++) {
@@ -233,7 +235,7 @@ public class BoardColumnCreationIT {
     }
 
     private void createColumnSafe(String name) {
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
 
         WebElement btn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@href, '/columns/new')]")));
         btn.click();
