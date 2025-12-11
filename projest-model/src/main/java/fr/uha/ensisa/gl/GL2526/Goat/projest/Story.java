@@ -9,6 +9,7 @@ public class Story {
     private long columnId;
     private int position;
     private String description;
+    private long swimlaneId;
 
     public Story() {
         this.id = nextId++;
@@ -87,4 +88,11 @@ public class Story {
         this.position = position;
     }
     
+    public long getSwimlaneId() {
+        return swimlaneId;
+    }
+
+    public void setSwimlaneId(long swimlaneId) {
+        this.swimlaneId = swimlaneId;
+    }
 }

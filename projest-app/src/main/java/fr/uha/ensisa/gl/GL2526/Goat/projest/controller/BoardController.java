@@ -18,7 +18,9 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.Board;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Story;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.StoryColumn;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.Swimlane;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
+
 
 @Controller
 @RequestMapping("/boards")
@@ -62,24 +64,53 @@ public class BoardController {
 
         List<BoardColumn> dynamicColumns = createDefaultColumnsIfEmpty(id);
 
+        List<Swimlane> swimlanes = repoFactory.getSwimlaneRepo()
+                .findByBoardId(id)
+                .stream()
+                .collect(Collectors.toList());
+        if (swimlanes.isEmpty()) {
+            Swimlane defaultLane = new Swimlane(id, "Default", 1);
+            repoFactory.getSwimlaneRepo().persist(defaultLane);
+            swimlanes = repoFactory.getSwimlaneRepo().findByBoardId(id)
+                    .stream()
+                    .collect(Collectors.toList());
+        }
+
+        final long defaultLaneId = swimlanes.get(0).getId();
+
         List<Story> stories = repoFactory.getStoryRepo()
                 .findByBoard(id)
                 .stream()
+                .peek(story -> {
+                    if (story.getSwimlaneId() == 0) {
+                        story.setSwimlaneId(defaultLaneId);
+                        repoFactory.getStoryRepo().persist(story);
+                    }
+                })
                 .collect(Collectors.toList());
 
-        Map<BoardColumn, List<Story>> storiesByColumn = dynamicColumns.stream()
-                .collect(Collectors.toMap(column -> column,
-                        column -> stories.stream()
-                                .filter(story -> story.getColumnId() == column.getId())
-                                .sorted((s1, s2) -> Integer.compare(s1.getPosition(), s2.getPosition()))
-                                .collect(Collectors.toList()),
-                        (a, b) -> a,
-                        LinkedHashMap::new));
+        // Organize stories by swimlane and column for easier template rendering
+        Map<Swimlane, Map<BoardColumn, List<Story>>> storiesBySwimlaneAndColumn = new LinkedHashMap<>();
+        for (Swimlane swimlane : swimlanes) {
+            Map<BoardColumn, List<Story>> storiesByColumn = dynamicColumns.stream()
+                    .collect(Collectors.toMap(
+                            column -> column,
+                            column -> stories.stream()
+                                    .filter(story -> story.getSwimlaneId() == swimlane.getId() 
+                                            && story.getColumnId() == column.getId())
+                                    .sorted((s1, s2) -> Integer.compare(s1.getPosition(), s2.getPosition()))
+                                    .collect(Collectors.toList()),
+                            (a, b) -> a,
+                            LinkedHashMap::new));
+            storiesBySwimlaneAndColumn.put(swimlane, storiesByColumn);
+        }
 
         ModelAndView modelAndView = new ModelAndView("board");
         modelAndView.addObject("board", board);
-        modelAndView.addObject("columnEntries", storiesByColumn.entrySet());
         modelAndView.addObject("allBoardColumns", dynamicColumns);
+        modelAndView.addObject("swimlanes", swimlanes);
+        modelAndView.addObject("storiesBySwimlaneAndColumn", storiesBySwimlaneAndColumn);
+        modelAndView.addObject("stories", stories);
 
         return modelAndView;
     }

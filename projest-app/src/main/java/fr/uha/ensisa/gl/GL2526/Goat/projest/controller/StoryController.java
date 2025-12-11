@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Board;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.BoardColumn;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Story;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.Swimlane;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
 
 @Controller
@@ -99,8 +100,10 @@ public class StoryController {
                     repoFactory.getStoryRepo().persist(s);
                 });
 
+        long defaultLaneId = ensureDefaultSwimlaneId(boardId);
 
         Story story = new Story(boardId, name.trim(), backlogColumnId, 0);
+        story.setSwimlaneId(defaultLaneId);
         story.setDescription(description);
         repoFactory.getStoryRepo().persist(story);
 
@@ -176,15 +179,18 @@ public class StoryController {
     public ResponseEntity<String> moveStory(@PathVariable("boardId") long boardId,
                                             @PathVariable("storyId") long storyId,
                                             @RequestParam("columnId") long columnId,
+                                            @RequestParam(value = "swimlaneId", required = false) Long swimlaneId,
                                             @RequestParam(value = "position", required = false) Integer position) {
         Story story = repoFactory.getStoryRepo().find(storyId);
         BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(columnId);
 
         if (story == null || targetColumn == null) return ResponseEntity.notFound().build();
 
-        if (targetColumn.getMaxStories() > 0 && story.getColumnId() != columnId) {
+        long targetSwimlaneId = (swimlaneId != null) ? swimlaneId : story.getSwimlaneId();
+
+        if (targetColumn.getMaxStories() > 0 && (story.getColumnId() != columnId || story.getSwimlaneId() != targetSwimlaneId)) {
             long count = repoFactory.getStoryRepo().findAll().stream()
-                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId)
+                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId && s.getSwimlaneId() == targetSwimlaneId)
                     .count();
             if (count >= targetColumn.getMaxStories()) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Column is full");
@@ -192,36 +198,34 @@ public class StoryController {
         }
 
         long oldColumnId = story.getColumnId();
+        long oldSwimlaneId = story.getSwimlaneId();
         int oldPosition = story.getPosition();
-        boolean isMovingToDifferentColumn = (oldColumnId != columnId);
+        boolean isMovingToDifferentCell = (oldColumnId != columnId || oldSwimlaneId != targetSwimlaneId);
 
-        if (isMovingToDifferentColumn) {
-
+        if (isMovingToDifferentCell) {
             int maxPosition = repoFactory.getStoryRepo().findAll().stream()
-                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId)
+                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId && s.getSwimlaneId() == targetSwimlaneId)
                     .mapToInt(Story::getPosition)
                     .max()
                     .orElse(-1);
             story.setPosition(maxPosition + 1);
-            
 
             repoFactory.getStoryRepo().findAll().stream()
-                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == oldColumnId && s.getPosition() > oldPosition)
+                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == oldColumnId 
+                            && s.getSwimlaneId() == oldSwimlaneId && s.getPosition() > oldPosition)
                     .forEach(s -> {
                         s.setPosition(s.getPosition() - 1);
                         repoFactory.getStoryRepo().persist(s);
                     });
         } else {
-
             if (position != null) {
                 int targetPosition = position;
                 
                 if (targetPosition != oldPosition) {
-
                     if (targetPosition < oldPosition) {
-
                         repoFactory.getStoryRepo().findAll().stream()
                                 .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId 
+                                        && s.getSwimlaneId() == targetSwimlaneId
                                         && s.getId() != storyId 
                                         && s.getPosition() >= targetPosition && s.getPosition() < oldPosition)
                                 .forEach(s -> {
@@ -229,9 +233,9 @@ public class StoryController {
                                     repoFactory.getStoryRepo().persist(s);
                                 });
                     } else {
-                        // Moving down: shift stories up
                         repoFactory.getStoryRepo().findAll().stream()
                                 .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId 
+                                        && s.getSwimlaneId() == targetSwimlaneId
                                         && s.getId() != storyId 
                                         && s.getPosition() > oldPosition && s.getPosition() <= targetPosition)
                                 .forEach(s -> {
@@ -245,7 +249,26 @@ public class StoryController {
         }
 
         story.setColumnId(columnId);
+        if (swimlaneId != null) {
+            story.setSwimlaneId(targetSwimlaneId);
+        }
         repoFactory.getStoryRepo().persist(story);
         return ResponseEntity.ok("Moved");
+    }
+
+    /**
+     * Returns an existing swimlane for the board or creates a default one.
+     */
+    private long ensureDefaultSwimlaneId(long boardId) {
+        List<Swimlane> lanes = repoFactory.getSwimlaneRepo()
+                .findByBoardId(boardId)
+                .stream()
+                .collect(Collectors.toList());
+        if (!lanes.isEmpty()) {
+            return lanes.get(0).getId();
+        }
+        Swimlane defaultLane = new Swimlane(boardId, "Default", 1);
+        repoFactory.getSwimlaneRepo().persist(defaultLane);
+        return defaultLane.getId();
     }
 }
