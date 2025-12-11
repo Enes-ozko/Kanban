@@ -63,7 +63,7 @@ public class BoardColumnControllerTest {
         when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col2, col3));
         final String newName = "In Review";
 
-        String viewName = sut.create(TEST_BOARD_ID, newName, 0);
+        String viewName = sut.create(TEST_BOARD_ID, newName, 0, false);
 
         verify(mockColumnRepo).persist(col3);
         assertEquals(4, col3.getPosition());
@@ -84,7 +84,7 @@ public class BoardColumnControllerTest {
         // Setup: Pas de colonne "Done"
         when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col2));
 
-        String viewName = sut.create(TEST_BOARD_ID, "New Last", 0);
+        String viewName = sut.create(TEST_BOARD_ID, "New Last", 0, false);
 
         ArgumentCaptor<BoardColumn> captor = ArgumentCaptor.forClass(BoardColumn.class);
         verify(mockColumnRepo).persist(captor.capture());
@@ -100,7 +100,7 @@ public class BoardColumnControllerTest {
     void create_should_start_at_pos_1_if_board_empty() {
         when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Collections.emptyList());
 
-        sut.create(TEST_BOARD_ID, "First Col", 0);
+        sut.create(TEST_BOARD_ID, "First Col", 0, false);
 
         ArgumentCaptor<BoardColumn> captor = ArgumentCaptor.forClass(BoardColumn.class);
         verify(mockColumnRepo).persist(captor.capture());
@@ -111,7 +111,7 @@ public class BoardColumnControllerTest {
     @Test
     @DisplayName("UT_Create_InvalidName: Redirige si nom vide")
     void create_should_redirect_if_name_blank() {
-        String viewName = sut.create(TEST_BOARD_ID, "   ", 0);
+        String viewName = sut.create(TEST_BOARD_ID, "   ", 0, false);
 
         assertEquals("redirect:/boards/" + TEST_BOARD_ID, viewName);
         verify(mockColumnRepo, never()).persist(any());
