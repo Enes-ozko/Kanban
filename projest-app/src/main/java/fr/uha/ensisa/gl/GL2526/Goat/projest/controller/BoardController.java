@@ -115,13 +115,21 @@ public class BoardController {
         return modelAndView;
     }
 
+    // Dans BoardController.java, méthode createDefaultColumnsIfEmpty
     private List<BoardColumn> createDefaultColumnsIfEmpty(long boardId) {
         List<BoardColumn> columns = (List<BoardColumn>) repoFactory.getBoardColumnRepo().findByBoardId(boardId);
         if (!columns.isEmpty()) return columns;
 
         int position = 1;
         for (StoryColumn staticColumn : StoryColumn.values()) {
-            BoardColumn column = new BoardColumn(boardId, staticColumn.getDisplayName(), position++, 0);
+
+            // NOUVEAU: Définir maxStories à 0 pour les colonnes par défaut (Problème 2)
+            int defaultMaxStories = 0; // WIP illimité par défaut
+
+            // Vous pouvez ajouter une logique si d'autres colonnes par défaut doivent avoir une limite,
+            // mais pour BACKLOG et DONE, on s'assure qu'elle est à 0.
+
+            BoardColumn column = new BoardColumn(boardId, staticColumn.getDisplayName(), position++, defaultMaxStories);
             repoFactory.getBoardColumnRepo().persist(column);
         }
         return (List<BoardColumn>) repoFactory.getBoardColumnRepo().findByBoardId(boardId);

@@ -76,14 +76,12 @@ public class BoardColumnController {
         String baseName = name.trim();
 
         if (isSplit) {
-            // Création de deux colonnes distinctes avec deux IDs (pour D&D et WIP)
-
-            // 1. Colonne DOING (WIP appliqué)
-            BoardColumn columnDoing = new BoardColumn(boardId, baseName + " - DOING", targetPosition, maxStories);
+            // 1. Colonne DOING (WIP appliqué ici)
+            BoardColumn columnDoing = new BoardColumn(boardId, baseName + " - DOING", targetPosition, maxStories); // <--- maxStories est ici
             repoFactory.getBoardColumnRepo().persist(columnDoing);
 
             // 2. Colonne DONE interne (WIP à 0)
-            BoardColumn columnDone = new BoardColumn(boardId, baseName + " - DONE", targetPosition + 1, 0);
+            BoardColumn columnDone = new BoardColumn(boardId, baseName + " - DONE", targetPosition + 1, 0); // <--- WIP forcé à 0 ici
             repoFactory.getBoardColumnRepo().persist(columnDone);
 
         } else {
@@ -164,6 +162,8 @@ public class BoardColumnController {
         return "redirect:/boards/" + boardId;
     }
 
+    // Dans BoardColumnController.java
+
     @PostMapping("/{columnId}/edit")
     public String editColumn(
             @PathVariable("boardId") long boardId,
@@ -181,8 +181,20 @@ public class BoardColumnController {
             return "redirect:/boards/" + boardId;
         }
 
+        // NOUVEAU: Bloquer la modification de la limite WIP pour les colonnes par défaut (BACKLOG et DONE)
+        boolean isDefaultColumn = "BACKLOG".equalsIgnoreCase(columnToEdit.getName()) ||
+                "DONE".equalsIgnoreCase(columnToEdit.getName());
+
         columnToEdit.setName(newName.trim());
-        columnToEdit.setMaxStories(newMaxStories);
+
+        if (isDefaultColumn) {
+            // Si c'est une colonne par défaut, on ignore la valeur envoyée par le formulaire
+            // et on la force à 0 (illimité), même si elle était 0 avant.
+            columnToEdit.setMaxStories(0);
+        } else {
+            // Sinon, on applique la nouvelle valeur WIP
+            columnToEdit.setMaxStories(newMaxStories);
+        }
 
         repoFactory.getBoardColumnRepo().persist(columnToEdit);
 
