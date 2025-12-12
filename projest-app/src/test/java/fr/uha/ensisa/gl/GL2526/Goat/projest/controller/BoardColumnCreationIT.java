@@ -248,4 +248,51 @@ public class BoardColumnCreationIT {
                 By.xpath("//div[contains(@class, 'column-title') and contains(text(), '" + name + "')]")
         ));
     }
+    // DANS BoardColumnCreationIT.java (ajoutez ce test)
+
+    @Test
+    @DisplayName("IT_04: Création d'une double colonne (Split)")
+    public void testSplitColumnCreation() throws InterruptedException {
+        driver.get(getBaseUrl() + "/boards");
+        String uniqueBoardName = "IT Split Board " + System.currentTimeMillis();
+        driver.findElement(By.name("name")).sendKeys(uniqueBoardName);
+        driver.findElement(By.cssSelector("button[type='submit']")).click();
+
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + uniqueBoardName + "')]]")
+        )).click();
+
+        // 1. Accès au formulaire
+        driver.findElement(By.xpath("//a[contains(@href, '/columns/new')]")).click();
+
+        // 2. Remplir le nom et la limite WIP
+        driver.findElement(By.name("name")).sendKeys("DEV Pipeline");
+        driver.findElement(By.name("maxStories")).clear();
+        driver.findElement(By.name("maxStories")).sendKeys("3");
+
+        // 3. Cocher la case 'isSplit'
+        driver.findElement(By.id("isSplit")).click();
+
+        // 4. Soumettre
+        driver.findElement(By.xpath("//button[@type='submit']")).click();
+        Thread.sleep(1000); // Laisser le temps au re-rendu
+
+        // 5. Vérification visuelle (recherche du bloc fusionné)
+        WebElement splitHeader = wait.until(ExpectedConditions.presenceOfElementLocated(
+                By.xpath("//div[contains(@class, 'column-group-header') and .//div[contains(text(), 'DEV Pipeline')]]")
+        ));
+
+        // Vérification des sous-titres (Doing/Done) à l'intérieur du bloc
+        Assertions.assertTrue(splitHeader.getText().toUpperCase().contains("DOING"), "Le sous-titre DOING manque.");
+        Assertions.assertTrue(splitHeader.getText().toUpperCase().contains("DONE"), "Le sous-titre DONE manque.");
+
+        // Vérification que les deux colonnes physiques existent (elles sont cachées/fusionnées, mais leurs cellules sont là)
+        // La colonne DONE individuelle ne devrait pas être visible en en-tête
+        Assertions.assertFalse(driver.getPageSource().contains("DEV Pipeline - DONE"), "Le nom de la sous-colonne DONE ne devrait pas apparaître seul.");
+
+        // Vérifier qu'il y a un seul bloc large à la place des deux
+        Assertions.assertTrue(splitHeader.getAttribute("style").contains("min-width: 520px"), "La colonne fusionnée n'est pas la bonne largeur.");
+    }
+
 }

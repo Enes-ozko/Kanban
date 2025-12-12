@@ -133,6 +133,13 @@ public class BoardColumnController {
             return "redirect:/boards/" + boardId;
         }
 
+        // NOUVEAU: Interdire la suppression de BACKLOG et DONE (Problème 1)
+        if ("BACKLOG".equalsIgnoreCase(columnToDelete.getName()) || "DONE".equalsIgnoreCase(columnToDelete.getName())) {
+            redirectAttributes.addFlashAttribute("error_message",
+                    "Cannot delete the default column '" + columnToDelete.getName() + "'.");
+            return "redirect:/boards/" + boardId;
+        }
+
         long storyCount = repoFactory.getStoryRepo().countByColumnId(columnId);
 
         if (storyCount > 0) {

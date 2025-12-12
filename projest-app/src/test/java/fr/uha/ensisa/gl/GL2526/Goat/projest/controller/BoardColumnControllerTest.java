@@ -17,6 +17,7 @@ import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
@@ -307,4 +308,43 @@ public class BoardColumnControllerTest {
 
         assertEquals("redirect:/boards/" + TEST_BOARD_ID, mav.getViewName());
     }
+    @Test
+    @DisplayName("UT_Split_Column: Create avec isSplit=true doit créer deux colonnes et décaler Done de +2")
+    void create_should_create_two_columns_and_shift_done_by_two() {
+        // col3 est Done, position 3
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col2, col3));
+        final String baseName = "Pipeline";
+        final int maxWip = 10;
+
+        // Appel avec isSplit = TRUE
+        sut.create(TEST_BOARD_ID, baseName, maxWip, true);
+
+        // 1. Vérifier que Done est décalée de 2 positions (3 -> 5)
+        verify(mockColumnRepo).persist(col3);
+        assertEquals(5, col3.getPosition());
+
+        // 2. Vérifier les trois appels persist (col3 + 2 nouvelles)
+        ArgumentCaptor<BoardColumn> captor = ArgumentCaptor.forClass(BoardColumn.class);
+        verify(mockColumnRepo, times(3)).persist(captor.capture());
+
+        List<BoardColumn> newCols = captor.getAllValues().stream()
+                .filter(c -> c.getName().startsWith(baseName))
+                .collect(Collectors.toList());
+
+        assertEquals(2, newCols.size(), "Doit créer exactement deux nouvelles colonnes.");
+
+        // La première colonne (Doing) doit prendre la position cible (3)
+        BoardColumn doing = newCols.stream().filter(c -> c.getName().endsWith("DOING")).findFirst().orElseThrow();
+        assertEquals(baseName + " - DOING", doing.getName());
+        assertEquals(3, doing.getPosition());
+        assertEquals(maxWip, doing.getMaxStories());
+
+        // La deuxième colonne (Done interne) doit prendre la position + 1 (4)
+        BoardColumn doneInternal = newCols.stream().filter(c -> c.getName().endsWith("DONE")).findFirst().orElseThrow();
+        assertEquals(baseName + " - DONE", doneInternal.getName());
+        assertEquals(4, doneInternal.getPosition());
+        assertEquals(0, doneInternal.getMaxStories(), "Le WIP doit être 0 pour la colonne DONE interne.");
+    }
+
+
 }
