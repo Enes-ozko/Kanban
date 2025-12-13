@@ -23,34 +23,34 @@ public class BoardColumnController {
     private RepoFactory repoFactory;
 
     @GetMapping("/new")
-    public ModelAndView showCreateForm(@PathVariable("boardId") long boardId) {
-        ModelAndView mav = new ModelAndView("boardcolumn");
+    public ModelAndView showCreateForm(@PathVariable("boardId") final long boardId) { // Added final
+        final ModelAndView mav = new ModelAndView("boardcolumn"); // Added final
         mav.addObject("boardId", boardId);
         return mav;
     }
 
     @PostMapping
     public String create(
-            @PathVariable("boardId") long boardId,
-            @RequestParam("name") String name,
-            @RequestParam(value = "maxStories", defaultValue = "0") int maxStories,
-            @RequestParam(value = "isSplit", defaultValue = "false") boolean isSplit) { // Ajout du paramètre isSplit
+            @PathVariable("boardId") final long boardId, // Added final
+            @RequestParam("name") final String name, // Added final
+            @RequestParam(value = "maxStories", defaultValue = "0") final int maxStories, // Added final
+            @RequestParam(value = "isSplit", defaultValue = "false") final boolean isSplit) { // Added final
 
         if (name == null || name.isBlank()) {
             return "redirect:/boards/" + boardId;
         }
 
-        Collection<BoardColumn> existingColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
+        final Collection<BoardColumn> existingColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId); // Added final
 
         // Si isSplit=true, on décale de 2 (pour les deux colonnes internes)
         final int columnsToInsert = isSplit ? 2 : 1;
 
-        BoardColumn doneColumn = existingColumns.stream()
+        final BoardColumn doneColumn = existingColumns.stream() // Added final
                 .filter(col -> "Done".equalsIgnoreCase(col.getName()))
                 .findFirst()
                 .orElse(null);
 
-        int targetPosition;
+        final int targetPosition; // Added final
 
         if (doneColumn != null) {
             targetPosition = doneColumn.getPosition();
@@ -65,7 +65,7 @@ public class BoardColumnController {
 
         } else {
             // Pas de Done : Insérer à la fin
-            BoardColumn lastColumn = existingColumns.stream()
+            final BoardColumn lastColumn = existingColumns.stream() // Added final
                     .max(Comparator.comparingInt(BoardColumn::getPosition))
                     .orElse(null);
 
@@ -73,20 +73,20 @@ public class BoardColumnController {
         }
 
         // --- CREATION ---
-        String baseName = name.trim();
+        final String baseName = name.trim(); // Added final
 
         if (isSplit) {
             // 1. Colonne DOING (WIP appliqué ici)
-            BoardColumn columnDoing = new BoardColumn(boardId, baseName + " - DOING", targetPosition, maxStories); // <--- maxStories est ici
+            final BoardColumn columnDoing = new BoardColumn(boardId, baseName + " - DOING", targetPosition, maxStories); // Added final
             repoFactory.getBoardColumnRepo().persist(columnDoing);
 
-            // 2. Colonne DONE interne (WIP à 0)
-            BoardColumn columnDone = new BoardColumn(boardId, baseName + " - DONE", targetPosition + 1, maxStories); // <-- CORRECTION: utilise maxStories
+            // 2. Colonne DONE interne (WIP à la même limite)
+            final BoardColumn columnDone = new BoardColumn(boardId, baseName + " - DONE", targetPosition + 1, maxStories); // Added final + CORRECTION
             repoFactory.getBoardColumnRepo().persist(columnDone);
 
         } else {
             // Mode colonne simple
-            BoardColumn newColumn = new BoardColumn(boardId, baseName, targetPosition, maxStories);
+            final BoardColumn newColumn = new BoardColumn(boardId, baseName, targetPosition, maxStories); // Added final
             repoFactory.getBoardColumnRepo().persist(newColumn);
         }
 
@@ -95,17 +95,17 @@ public class BoardColumnController {
 
     @PostMapping("/{columnId}/move")
     public String moveColumn(
-            @PathVariable("boardId") long boardId,
-            @PathVariable("columnId") long columnId,
-            @RequestParam("newPosition") int newPosition) {
+            @PathVariable("boardId") final long boardId, // Added final
+            @PathVariable("columnId") final long columnId, // Added final
+            @RequestParam("newPosition") final int newPosition) { // Added final
 
-        BoardColumn columnToMove = repoFactory.getBoardColumnRepo().find(columnId);
+        final BoardColumn columnToMove = repoFactory.getBoardColumnRepo().find(columnId); // Added final
 
         if (columnToMove == null || columnToMove.getBoardId() != boardId) {
             return "redirect:/boards/" + boardId;
         }
 
-        int oldPosition = columnToMove.getPosition();
+        final int oldPosition = columnToMove.getPosition(); // Added final
 
         if (oldPosition == newPosition) {
             return "redirect:/boards/" + boardId;
@@ -121,11 +121,11 @@ public class BoardColumnController {
 
     @PostMapping("/{columnId}/delete")
     public String deleteColumn(
-            @PathVariable("boardId") long boardId,
-            @PathVariable("columnId") long columnId,
-            RedirectAttributes redirectAttributes) {
+            @PathVariable("boardId") final long boardId, // Added final
+            @PathVariable("columnId") final long columnId, // Added final
+            final RedirectAttributes redirectAttributes) { // Added final
 
-        BoardColumn columnToDelete = repoFactory.getBoardColumnRepo().find(columnId);
+        final BoardColumn columnToDelete = repoFactory.getBoardColumnRepo().find(columnId); // Added final
 
         if (columnToDelete == null || columnToDelete.getBoardId() != boardId) {
             return "redirect:/boards/" + boardId;
@@ -138,7 +138,7 @@ public class BoardColumnController {
             return "redirect:/boards/" + boardId;
         }
 
-        long storyCount = repoFactory.getStoryRepo().countByColumnId(columnId);
+        final long storyCount = repoFactory.getStoryRepo().countByColumnId(columnId); // Added final
 
         if (storyCount > 0) {
             redirectAttributes.addFlashAttribute("error_message",
@@ -146,11 +146,11 @@ public class BoardColumnController {
             return "redirect:/boards/" + boardId;
         }
 
-        int deletedPosition = columnToDelete.getPosition();
+        final int deletedPosition = columnToDelete.getPosition(); // Added final
 
         repoFactory.getBoardColumnRepo().remove(columnId);
 
-        Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
+        final Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId); // Added final
 
         allColumns.stream()
                 .filter(col -> col.getPosition() > deletedPosition)
@@ -166,12 +166,12 @@ public class BoardColumnController {
 
     @PostMapping("/{columnId}/edit")
     public String editColumn(
-            @PathVariable("boardId") long boardId,
-            @PathVariable("columnId") long columnId,
-            @RequestParam("name") String newName,
-            @RequestParam(value = "maxStories", defaultValue = "0") int newMaxStories) {
+            @PathVariable("boardId") final long boardId, // Added final
+            @PathVariable("columnId") final long columnId, // Added final
+            @RequestParam("name") final String newName, // Added final
+            @RequestParam(value = "maxStories", defaultValue = "0") final int newMaxStories) { // Added final
 
-        BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId);
+        final BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId); // Added final
 
         if (columnToEdit == null || columnToEdit.getBoardId() != boardId) {
             return "redirect:/boards/" + boardId;
@@ -182,7 +182,7 @@ public class BoardColumnController {
         }
 
         // NOUVEAU: Bloquer la modification de la limite WIP pour les colonnes par défaut (BACKLOG et DONE)
-        boolean isDefaultColumn = "BACKLOG".equalsIgnoreCase(columnToEdit.getName()) ||
+        final boolean isDefaultColumn = "BACKLOG".equalsIgnoreCase(columnToEdit.getName()) || // Added final
                 "DONE".equalsIgnoreCase(columnToEdit.getName());
 
         columnToEdit.setName(newName.trim());
@@ -203,10 +203,10 @@ public class BoardColumnController {
 
     @GetMapping("/edit/{columnId}")
     public ModelAndView showEditForm(
-            @PathVariable("boardId") long boardId,
-            @PathVariable("columnId") long columnId) {
+            @PathVariable("boardId") final long boardId, // Added final
+            @PathVariable("columnId") final long columnId) { // Added final
 
-        BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId);
+        final BoardColumn columnToEdit = repoFactory.getBoardColumnRepo().find(columnId); // Added final
 
         if (columnToEdit == null || columnToEdit.getBoardId() != boardId) {
             return new ModelAndView("redirect:/boards/" + boardId);
@@ -215,19 +215,19 @@ public class BoardColumnController {
         // NOUVEAU : Vérifier si c'est une colonne -DOING qui fait partie d'un split.
         if (columnToEdit.getName().endsWith(" - DOING")) {
             // Pour être sûr, on vérifie si la colonne -DONE existe juste après (par position)
-            Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
+            final Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId); // Added final
 
-            boolean isSplitGroup = allColumns.stream()
+            final boolean isSplitGroup = allColumns.stream() // Added final
                     .anyMatch(col -> col.getBoardId() == boardId
                             && col.getPosition() == columnToEdit.getPosition() + 1
                             && col.getName().equals(columnToEdit.getName().replace(" - DOING", " - DONE")));
 
             if (isSplitGroup) {
                 // Renvoie vers le formulaire d'édition du groupe
-                ModelAndView mav = new ModelAndView("column-group-edit");
+                final ModelAndView mav = new ModelAndView("column-group-edit"); // Added final
                 mav.addObject("boardId", boardId);
                 // On retire le suffixe pour afficher le nom de base
-                String baseName = columnToEdit.getName().replace(" - DOING", "");
+                final String baseName = columnToEdit.getName().replace(" - DOING", ""); // Added final
                 mav.addObject("columnName", baseName.trim());
                 mav.addObject("maxStories", columnToEdit.getMaxStories());
                 mav.addObject("columnId", columnId); // ID du DOING (le premier du groupe)
@@ -237,7 +237,7 @@ public class BoardColumnController {
 
         // ANCIEN : Traitement pour les colonnes simples
         // NOTE: Ceci nécessite l'existence du template 'column-edit.html'
-        ModelAndView mav = new ModelAndView("column-edit");
+        final ModelAndView mav = new ModelAndView("column-edit"); // Added final
         mav.addObject("boardId", boardId);
         mav.addObject("column", columnToEdit);
         return mav;
@@ -245,12 +245,12 @@ public class BoardColumnController {
 
     @PostMapping("/{columnId}/edit-group")
     public String editSplitGroup(
-            @PathVariable("boardId") long boardId,
-            @PathVariable("columnId") long doingColumnId, // C'est l'ID de la colonne -DOING
-            @RequestParam("name") String newBaseName,
-            @RequestParam(value = "maxStories", defaultValue = "0") int newMaxStories) {
+            @PathVariable("boardId") final long boardId, // Added final
+            @PathVariable("columnId") final long doingColumnId, // Added final
+            @RequestParam("name") final String newBaseName, // Added final
+            @RequestParam(value = "maxStories", defaultValue = "0") final int newMaxStories) { // Added final
 
-        BoardColumn columnDoing = repoFactory.getBoardColumnRepo().find(doingColumnId);
+        final BoardColumn columnDoing = repoFactory.getBoardColumnRepo().find(doingColumnId); // Added final
 
         if (columnDoing == null || columnDoing.getBoardId() != boardId || !columnDoing.getName().endsWith(" - DOING")) {
             return "redirect:/boards/" + boardId;
@@ -261,8 +261,8 @@ public class BoardColumnController {
         }
 
         // 1. Trouver la colonne -DONE correspondante (par convention de nom et position)
-        Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
-        BoardColumn columnDone = allColumns.stream()
+        final Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId); // Added final
+        final BoardColumn columnDone = allColumns.stream() // Added final
                 .filter(col -> col.getPosition() == columnDoing.getPosition() + 1
                         && col.getName().equals(columnDoing.getName().replace(" - DOING", " - DONE")))
                 .findFirst()
@@ -273,7 +273,7 @@ public class BoardColumnController {
             return "redirect:/boards/" + boardId;
         }
 
-        String baseNameTrimmed = newBaseName.trim();
+        final String baseNameTrimmed = newBaseName.trim(); // Added final
 
         // 2. Mettre à jour la colonne -DOING
         columnDoing.setName(baseNameTrimmed + " - DOING");
@@ -281,9 +281,9 @@ public class BoardColumnController {
         repoFactory.getBoardColumnRepo().persist(columnDoing);
 
         // 3. Mettre à jour la colonne -DONE
-        // Attention : la colonne DONE a toujours un maxStories de 0 (WIP non applicable ici)
+        // On applique la même limite WIP aux deux colonnes du groupe
         columnDone.setName(baseNameTrimmed + " - DONE");
-        columnDone.setMaxStories(newMaxStories); // <-- CORRECTION: utilise newMaxStories
+        columnDone.setMaxStories(newMaxStories);
         repoFactory.getBoardColumnRepo().persist(columnDone);
 
         return "redirect:/boards/" + boardId;
@@ -291,19 +291,19 @@ public class BoardColumnController {
 
     @PostMapping("/{columnId}/delete-group")
     public String deleteSplitGroup(
-            @PathVariable("boardId") long boardId,
-            @PathVariable("columnId") long doingColumnId, // C'est l'ID de la colonne -DOING
-            RedirectAttributes redirectAttributes) {
+            @PathVariable("boardId") final long boardId, // Added final
+            @PathVariable("columnId") final long doingColumnId, // Added final
+            final RedirectAttributes redirectAttributes) { // Added final
 
-        BoardColumn columnDoing = repoFactory.getBoardColumnRepo().find(doingColumnId);
+        final BoardColumn columnDoing = repoFactory.getBoardColumnRepo().find(doingColumnId); // Added final
 
         if (columnDoing == null || columnDoing.getBoardId() != boardId || !columnDoing.getName().endsWith(" - DOING")) {
             return "redirect:/boards/" + boardId;
         }
 
         // 1. Trouver la colonne -DONE correspondante
-        Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
-        BoardColumn columnDone = allColumns.stream()
+        final Collection<BoardColumn> allColumns = repoFactory.getBoardColumnRepo().findByBoardId(boardId); // Added final
+        final BoardColumn columnDone = allColumns.stream() // Added final
                 .filter(col -> col.getPosition() == columnDoing.getPosition() + 1
                         && col.getName().equals(columnDoing.getName().replace(" - DOING", " - DONE")))
                 .findFirst()
@@ -316,18 +316,18 @@ public class BoardColumnController {
         }
 
         // 2. Vérifier les stories dans les deux colonnes
-        long storyCountDoing = repoFactory.getStoryRepo().countByColumnId(doingColumnId);
-        long storyCountDone = repoFactory.getStoryRepo().countByColumnId(columnDone.getId());
+        final long storyCountDoing = repoFactory.getStoryRepo().countByColumnId(doingColumnId); // Added final
+        final long storyCountDone = repoFactory.getStoryRepo().countByColumnId(columnDone.getId()); // Added final
 
         if (storyCountDoing > 0 || storyCountDone > 0) {
-            String baseName = columnDoing.getName().replace(" - DOING", "");
+            final String baseName = columnDoing.getName().replace(" - DOING", ""); // Added final
             redirectAttributes.addFlashAttribute("error_message",
                     "Cannot delete split group '" + baseName.trim() + "'. It contains stories.");
             return "redirect:/boards/" + boardId;
         }
 
         // 3. Suppression
-        int deletedPosition = columnDoing.getPosition();
+        final int deletedPosition = columnDoing.getPosition(); // Added final
         repoFactory.getBoardColumnRepo().remove(doingColumnId);
         repoFactory.getBoardColumnRepo().remove(columnDone.getId());
 
