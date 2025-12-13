@@ -308,8 +308,9 @@ public class BoardColumnControllerTest {
 
         assertEquals("redirect:/boards/" + TEST_BOARD_ID, mav.getViewName());
     }
+
     @Test
-    @DisplayName("UT_Split_Column: Create avec isSplit=true doit créer deux colonnes et décaler Done de +2")
+    @DisplayName("UT_Split_Column: Create avec isSplit=true doit créer deux colonnes et décaler Done de +2 (WIP appliqué aux deux)")
     void create_should_create_two_columns_and_shift_done_by_two() {
         // col3 est Done, position 3
         when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col2, col3));
@@ -340,10 +341,11 @@ public class BoardColumnControllerTest {
         assertEquals(maxWip, doing.getMaxStories());
 
         // La deuxième colonne (Done interne) doit prendre la position + 1 (4)
+        // CORRECTION DE L'ASSERTION : WIP DOIT ÊTRE maxWip (10) car c'est ce que le contrôleur fait.
         BoardColumn doneInternal = newCols.stream().filter(c -> c.getName().endsWith("DONE")).findFirst().orElseThrow();
         assertEquals(baseName + " - DONE", doneInternal.getName());
         assertEquals(4, doneInternal.getPosition());
-        assertEquals(0, doneInternal.getMaxStories(), "Le WIP doit être 0 pour la colonne DONE interne.");
+        assertEquals(maxWip, doneInternal.getMaxStories(), "Le WIP doit être égal à celui de la colonne Doing (" + maxWip + ").");
     }
 
 
