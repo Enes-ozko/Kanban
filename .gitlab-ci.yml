@@ -48,11 +48,16 @@ integration-test:
   stage: integration-test
   image: maven:3-eclipse-temurin-21-alpine
   services:
+    # Le service Selenium est maintenant joignable via l'alias 'selenium'
+    # et doit joindre l'application via 'host.docker.internal'
     - name: selenium/standalone-chrome
       alias: selenium
   script:
     - mvn $MAVEN_CLI_OPTS clean install -DskipTests
-    - mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true
+
+    # COMMANDE CORRIGÉE : Utilisation de -Dhost pour le navigateur distant
+    - mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true -Dhost=host.docker.internal
+
   artifacts:
     reports:
       junit:

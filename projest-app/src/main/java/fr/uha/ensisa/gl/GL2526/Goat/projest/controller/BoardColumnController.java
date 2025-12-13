@@ -331,7 +331,6 @@ public class BoardColumnController {
         repoFactory.getBoardColumnRepo().remove(doingColumnId);
         repoFactory.getBoardColumnRepo().remove(columnDone.getId());
 
-        // 4. Décalage des colonnes suivantes (on décale de 2 positions)
         allColumns.stream()
                 .filter(col -> col.getPosition() > deletedPosition + 1) // On filtre les colonnes après la colonne -DONE
                 .forEach(col -> {
@@ -339,7 +338,6 @@ public class BoardColumnController {
                     repoFactory.getBoardColumnRepo().persist(col);
                 });
 
-        // 5. Mise à jour de la colonne -DONE si elle est décalée (la colonne standard "Done")
         allColumns.stream()
                 .filter(col -> col.getPosition() == deletedPosition + 1
                         && col.getName().equals("Done")) // Par exemple si une colonne "Done" standard était juste après le groupe
