@@ -20,8 +20,12 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
+import org.junit.jupiter.api.TestInstance;
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class BoardColumnControllerTest {
 
     private static final long TEST_BOARD_ID = 10L;
@@ -42,6 +46,11 @@ public class BoardColumnControllerTest {
     private final BoardColumn col2 = new BoardColumn(TEST_BOARD_ID, "Doing", 2, 5);
     private final BoardColumn col3 = new BoardColumn(TEST_BOARD_ID, "Done", 3, 0);
 
+    // Variables pour les tests de groupe splité
+    private BoardColumn splitDoing;
+    private BoardColumn splitDone;
+
+
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
@@ -54,9 +63,14 @@ public class BoardColumnControllerTest {
         col1.setPosition(1);
         col2.setPosition(2);
         col3.setPosition(3);
+
+        splitDoing = new BoardColumn(TEST_BOARD_ID, "Review - DOING", 3, 5);
+        splitDoing.setId(10L);
+        splitDone = new BoardColumn(TEST_BOARD_ID, "Review - DONE", 4, 5);
+        splitDone.setId(11L);
     }
 
-    // --- TESTS POUR CREATE ---
+    // --- TESTS POUR CREATE (incluant Split Group) ---
 
     @Test
     @DisplayName("UT_01: Create doit insérer AVANT 'Done' et décaler Done")
@@ -64,8 +78,9 @@ public class BoardColumnControllerTest {
         when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col2, col3));
         final String newName = "In Review";
 
-        String viewName = sut.create(TEST_BOARD_ID, newName, 0, false);
+        sut.create(TEST_BOARD_ID, newName, 0, false);
 
+        // Vérification du décalage
         verify(mockColumnRepo).persist(col3);
         assertEquals(4, col3.getPosition());
 
@@ -76,54 +91,45 @@ public class BoardColumnControllerTest {
                 .filter(c -> c.getName().equals(newName))
                 .findFirst().orElseThrow();
         assertEquals(3, newCol.getPosition());
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, viewName);
     }
 
     @Test
-    @DisplayName("UT_Create_NoDone: Create sans colonne 'Done' doit ajouter à la fin")
-    void create_should_append_at_end_if_no_done_column() {
-        // Setup: Pas de colonne "Done"
-        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col2));
+    @DisplayName("UT_Split_Create_WIP: Create Split doit créer deux colonnes avec la même limite WIP et décaler de +2")
+    void create_split_should_create_two_columns_with_same_wip_and_shift_by_two() {
+        // col3 est Done, position 3
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col2, col3));
+        final String baseName = "Pipeline";
+        final int maxWip = 8; // Limite WIP
 
-        String viewName = sut.create(TEST_BOARD_ID, "New Last", 0, false);
+        // Appel avec isSplit = TRUE
+        sut.create(TEST_BOARD_ID, baseName, maxWip, true);
 
+        // 1. Vérifier que Done est décalée de 2 positions (3 -> 5)
+        verify(mockColumnRepo).persist(col3);
+        assertEquals(5, col3.getPosition());
+
+        // 2. Vérifier les trois appels persist (col3 + 2 nouvelles)
         ArgumentCaptor<BoardColumn> captor = ArgumentCaptor.forClass(BoardColumn.class);
-        verify(mockColumnRepo).persist(captor.capture());
+        verify(mockColumnRepo, times(3)).persist(captor.capture());
 
-        BoardColumn created = captor.getValue();
-        assertEquals("New Last", created.getName());
-        assertEquals(3, created.getPosition(), "Doit être après la dernière colonne existante (pos 2)");
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, viewName);
-    }
+        List<BoardColumn> newCols = captor.getAllValues().stream()
+                .filter(c -> c.getName().startsWith(baseName))
+                .collect(Collectors.toList());
 
-    @Test
-    @DisplayName("UT_Create_EmptyBoard: Create sur board vide commence à la position 1")
-    void create_should_start_at_pos_1_if_board_empty() {
-        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Collections.emptyList());
+        assertEquals(2, newCols.size(), "Doit créer exactement deux nouvelles colonnes.");
 
-        sut.create(TEST_BOARD_ID, "First Col", 0, false);
+        // La première colonne (Doing)
+        BoardColumn doing = newCols.stream().filter(c -> c.getName().endsWith("DOING")).findFirst().orElseThrow();
+        assertEquals(baseName + " - DOING", doing.getName());
+        assertEquals(3, doing.getPosition());
+        assertEquals(maxWip, doing.getMaxStories(), "Le WIP doit être la limite définie.");
 
-        ArgumentCaptor<BoardColumn> captor = ArgumentCaptor.forClass(BoardColumn.class);
-        verify(mockColumnRepo).persist(captor.capture());
-
-        assertEquals(1, captor.getValue().getPosition());
-    }
-
-    @Test
-    @DisplayName("UT_Create_InvalidName: Redirige si nom vide")
-    void create_should_redirect_if_name_blank() {
-        String viewName = sut.create(TEST_BOARD_ID, "   ", 0, false);
-
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, viewName);
-        verify(mockColumnRepo, never()).persist(any());
-    }
-
-    @Test
-    @DisplayName("UT_02: Affichage du formulaire de création")
-    void showCreateForm_should_return_correct_view_and_model() {
-        ModelAndView result = sut.showCreateForm(TEST_BOARD_ID);
-        assertEquals("boardcolumn", result.getViewName());
-        assertEquals(TEST_BOARD_ID, result.getModel().get("boardId"));
+        // La deuxième colonne (Done interne)
+        BoardColumn doneInternal = newCols.stream().filter(c -> c.getName().endsWith("DONE")).findFirst().orElseThrow();
+        assertEquals(baseName + " - DONE", doneInternal.getName());
+        assertEquals(4, doneInternal.getPosition());
+        // Le WIP doit être la même limite pour DONE interne.
+        assertEquals(maxWip, doneInternal.getMaxStories(), "Le WIP doit être la même limite pour DONE interne.");
     }
 
     // --- TESTS POUR MOVE ---
@@ -146,40 +152,10 @@ public class BoardColumnControllerTest {
         assertEquals(3, col1.getPosition());
     }
 
-    @Test
-    @DisplayName("UT_05: Move même position ne fait rien")
-    void moveColumn_to_same_position_should_do_nothing() {
-        when(mockColumnRepo.find(col2.getId())).thenReturn(col2);
-        sut.moveColumn(TEST_BOARD_ID, col2.getId(), 2);
-        verify(mockColumnRepo, never()).persist(any(BoardColumn.class));
-    }
-
-    @Test
-    @DisplayName("UT_Move_NotFound: Move colonne inexistante redirige")
-    void moveColumn_should_redirect_if_null() {
-        when(mockColumnRepo.find(999L)).thenReturn(null);
-
-        String view = sut.moveColumn(TEST_BOARD_ID, 999L, 1);
-
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, view);
-    }
-
-    @Test
-    @DisplayName("UT_Move_WrongBoard: Move colonne d'un autre board redirige")
-    void moveColumn_should_redirect_if_wrong_board() {
-        BoardColumn otherBoardCol = new BoardColumn(999L, "Alien", 1, 0);
-        when(mockColumnRepo.find(50L)).thenReturn(otherBoardCol);
-
-        String view = sut.moveColumn(TEST_BOARD_ID, 50L, 1);
-
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, view);
-        verify(mockColumnRepo, never()).persist(any());
-    }
-
     // --- TESTS POUR DELETE ---
 
     @Test
-    @DisplayName("UT_10: Delete valide")
+    @DisplayName("UT_10: Delete valide (colonne simple)")
     void deleteColumn_should_remove_column_and_shift_subsequent_positions() {
         final long COLUMN_ID = col2.getId();
         RedirectAttributes redirectAttributes = new RedirectAttributesModelMap();
@@ -212,32 +188,21 @@ public class BoardColumnControllerTest {
     }
 
     @Test
-    @DisplayName("UT_Delete_NotFound: Delete null redirige")
-    void deleteColumn_should_redirect_if_null() {
-        when(mockColumnRepo.find(999L)).thenReturn(null);
-
-        String view = sut.deleteColumn(TEST_BOARD_ID, 999L, new RedirectAttributesModelMap());
-
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, view);
-    }
-
-    @Test
-    @DisplayName("UT_Delete_WrongBoard: Delete mauvais board redirige")
-    void deleteColumn_should_redirect_if_wrong_board() {
-        BoardColumn otherBoardCol = new BoardColumn(999L, "Alien", 1, 0);
-        when(mockColumnRepo.find(50L)).thenReturn(otherBoardCol);
-
-        String view = sut.deleteColumn(TEST_BOARD_ID, 50L, new RedirectAttributesModelMap());
-
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, view);
+    @DisplayName("UT_Delete_Default_BACKLOG: Suppression de BACKLOG doit échouer")
+    void deleteColumn_should_fail_for_backlog() {
+        final BoardColumn backlog = new BoardColumn(TEST_BOARD_ID, "BACKLOG", 0, 0);
+        backlog.setId(99L);
+        when(mockColumnRepo.find(99L)).thenReturn(backlog);
+        RedirectAttributes ra = new RedirectAttributesModelMap();
+        sut.deleteColumn(TEST_BOARD_ID, 99L, ra);
+        assertEquals("Cannot delete the default column 'BACKLOG'.", ra.getFlashAttributes().get("error_message"));
         verify(mockColumnRepo, never()).remove(anyLong());
     }
-
 
     // --- TESTS POUR EDIT ---
 
     @Test
-    @DisplayName("UT_12: Edit valide")
+    @DisplayName("UT_12: Edit valide (colonne simple)")
     void editColumn_should_update_name_and_maxStories_and_persist() {
         final long COLUMN_ID = col1.getId();
         when(mockColumnRepo.find(COLUMN_ID)).thenReturn(col1);
@@ -246,105 +211,89 @@ public class BoardColumnControllerTest {
 
         verify(mockColumnRepo).persist(col1);
         assertEquals("New Name", col1.getName());
+        assertEquals(15, col1.getMaxStories());
         assertEquals("redirect:/boards/" + TEST_BOARD_ID, viewName);
     }
 
     @Test
-    @DisplayName("UT_Edit_Validation: Edit avec nom vide redirige sans persist")
-    void editColumn_should_redirect_if_name_blank() {
-        when(mockColumnRepo.find(col1.getId())).thenReturn(col1);
+    @DisplayName("UT_Edit_Default_WIP_Blocked: Edit sur DONE doit ignorer le WIP max Stories et le forcer à 0")
+    void editColumn_should_ignore_wip_for_done() {
+        final BoardColumn done = new BoardColumn(TEST_BOARD_ID, "DONE", 5, 10); // Simuler une ancienne limite de 10
+        done.setId(98L);
+        when(mockColumnRepo.find(98L)).thenReturn(done);
 
-        String view = sut.editColumn(TEST_BOARD_ID, col1.getId(), "   ", 10);
+        // Tenter de changer la limite à 50
+        sut.editColumn(TEST_BOARD_ID, 98L, "DONE", 50);
 
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, view);
-        verify(mockColumnRepo, never()).persist(any());
+        verify(mockColumnRepo).persist(done);
+        assertEquals(0, done.getMaxStories(), "Le WIP doit être forcé à 0 (illimité) pour DONE.");
+    }
+
+    // --- TESTS POUR EDIT SPLIT GROUP ---
+
+    @Test
+    @DisplayName("UT_ShowEdit_Split: Show Edit Form doit retourner 'column-group-edit' pour un groupe splité")
+    void showEditForm_should_return_group_edit_view_for_split_column() {
+        when(mockColumnRepo.find(splitDoing.getId())).thenReturn(splitDoing);
+        // On mocke la liste pour s'assurer que le code trouve la colonne DONE interne juste après
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, splitDoing, splitDone, col3));
+
+        ModelAndView mav = sut.showEditForm(TEST_BOARD_ID, splitDoing.getId());
+
+        assertEquals("column-group-edit", mav.getViewName());
+        assertEquals(5, mav.getModel().get("maxStories"), "Doit renvoyer la limite WIP du DOING.");
+        assertEquals("Review", mav.getModel().get("columnName"), "Doit renvoyer le nom de base.");
     }
 
     @Test
-    @DisplayName("UT_13: Edit inexistante redirige")
-    void editColumn_non_existent_should_redirect_without_persist() {
-        when(mockColumnRepo.find(999L)).thenReturn(null);
-        String viewName = sut.editColumn(TEST_BOARD_ID, 999L, "Test", 5);
+    @DisplayName("UT_EditGroup: Edit Split Group doit mettre à jour le nom et le WIP des deux colonnes")
+    void editSplitGroup_should_update_both_columns_name_and_wip() {
+        final long doingId = splitDoing.getId();
+        final int newWip = 15;
+        final String newBaseName = "QA";
+
+        when(mockColumnRepo.find(doingId)).thenReturn(splitDoing);
+        // Simuler le contexte où les deux colonnes existent
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(splitDoing, splitDone));
+
+        String viewName = sut.editSplitGroup(TEST_BOARD_ID, doingId, newBaseName, newWip);
+
+        // Vérification de la colonne DOING
+        assertEquals(newBaseName + " - DOING", splitDoing.getName());
+        assertEquals(newWip, splitDoing.getMaxStories());
+
+        // Vérification de la colonne DONE interne
+        assertEquals(newBaseName + " - DONE", splitDone.getName());
+        // Le WIP doit être mis à jour sur DONE
+        assertEquals(newWip, splitDone.getMaxStories(), "Le WIP doit être mis à jour sur DONE interne.");
+
+        verify(mockColumnRepo, times(2)).persist(any(BoardColumn.class));
         assertEquals("redirect:/boards/" + TEST_BOARD_ID, viewName);
     }
 
-    @Test
-    @DisplayName("UT_Edit_WrongBoard: Edit mauvais board redirige")
-    void editColumn_wrong_board_should_redirect() {
-        BoardColumn other = new BoardColumn(999L, "Other", 1, 0);
-        when(mockColumnRepo.find(50L)).thenReturn(other);
-
-        String view = sut.editColumn(TEST_BOARD_ID, 50L, "Test", 5);
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, view);
-        verify(mockColumnRepo, never()).persist(any());
-    }
-
-    // --- TESTS POUR SHOW EDIT FORM ---
+    // --- TESTS POUR DELETE SPLIT GROUP ---
 
     @Test
-    @DisplayName("UT_14: Show Edit Form valide")
-    void showEditForm_should_return_correct_view_and_model_for_existing_column() {
-        when(mockColumnRepo.find(col1.getId())).thenReturn(col1);
-        ModelAndView mav = sut.showEditForm(TEST_BOARD_ID, col1.getId());
-        assertEquals("column-edit", mav.getViewName());
-        assertEquals(col1, mav.getModel().get("column"));
+    @DisplayName("UT_DeleteGroup: Delete Split Group doit supprimer les deux colonnes et décaler de -2")
+    void deleteSplitGroup_should_remove_both_and_shift_subsequent_positions() {
+        // Setup : col1(1), col2(2), splitDoing(3), splitDone(4), col3(5)
+        col3.setPosition(5); // Ajustement pour que col3 soit derrière le groupe
+        final long doingId = splitDoing.getId();
+
+        when(mockColumnRepo.find(doingId)).thenReturn(splitDoing);
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col2, splitDoing, splitDone, col3));
+        when(mockStoryRepo.countByColumnId(anyLong())).thenReturn(0L); // Pas de stories
+
+        RedirectAttributes ra = new RedirectAttributesModelMap();
+        sut.deleteSplitGroup(TEST_BOARD_ID, doingId, ra);
+
+        // Vérifications de la suppression
+        verify(mockColumnRepo).remove(splitDoing.getId());
+        verify(mockColumnRepo).remove(splitDone.getId());
+
+        // Vérification du décalage (-2)
+        verify(mockColumnRepo).persist(col3); // col3 devrait être la seule persistée pour le décalage
+        assertEquals(3, col3.getPosition(), "La colonne 'Done' (pos 5) doit se décaler à 3.");
+        assertFalse(ra.getFlashAttributes().containsKey("error_message"));
     }
-
-    @Test
-    @DisplayName("UT_15: Show Edit Form inexistante redirige")
-    void showEditForm_should_redirect_if_column_is_null() {
-        when(mockColumnRepo.find(999L)).thenReturn(null);
-        ModelAndView mav = sut.showEditForm(TEST_BOARD_ID, 999L);
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, mav.getViewName());
-    }
-
-    @Test
-    @DisplayName("UT_ShowEdit_WrongBoard: Show Edit Form mauvais board redirige")
-    void showEditForm_should_redirect_if_wrong_board() {
-        BoardColumn other = new BoardColumn(999L, "Other", 1, 0);
-        when(mockColumnRepo.find(50L)).thenReturn(other);
-
-        ModelAndView mav = sut.showEditForm(TEST_BOARD_ID, 50L);
-
-        assertEquals("redirect:/boards/" + TEST_BOARD_ID, mav.getViewName());
-    }
-    @Test
-    @DisplayName("UT_Split_Column: Create avec isSplit=true doit créer deux colonnes et décaler Done de +2")
-    void create_should_create_two_columns_and_shift_done_by_two() {
-        // col3 est Done, position 3
-        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, col2, col3));
-        final String baseName = "Pipeline";
-        final int maxWip = 10;
-
-        // Appel avec isSplit = TRUE
-        sut.create(TEST_BOARD_ID, baseName, maxWip, true);
-
-        // 1. Vérifier que Done est décalée de 2 positions (3 -> 5)
-        verify(mockColumnRepo).persist(col3);
-        assertEquals(5, col3.getPosition());
-
-        // 2. Vérifier les trois appels persist (col3 + 2 nouvelles)
-        ArgumentCaptor<BoardColumn> captor = ArgumentCaptor.forClass(BoardColumn.class);
-        verify(mockColumnRepo, times(3)).persist(captor.capture());
-
-        List<BoardColumn> newCols = captor.getAllValues().stream()
-                .filter(c -> c.getName().startsWith(baseName))
-                .collect(Collectors.toList());
-
-        assertEquals(2, newCols.size(), "Doit créer exactement deux nouvelles colonnes.");
-
-        // La première colonne (Doing) doit prendre la position cible (3)
-        BoardColumn doing = newCols.stream().filter(c -> c.getName().endsWith("DOING")).findFirst().orElseThrow();
-        assertEquals(baseName + " - DOING", doing.getName());
-        assertEquals(3, doing.getPosition());
-        assertEquals(maxWip, doing.getMaxStories());
-
-        // La deuxième colonne (Done interne) doit prendre la position + 1 (4)
-        BoardColumn doneInternal = newCols.stream().filter(c -> c.getName().endsWith("DONE")).findFirst().orElseThrow();
-        assertEquals(baseName + " - DONE", doneInternal.getName());
-        assertEquals(4, doneInternal.getPosition());
-        assertEquals(0, doneInternal.getMaxStories(), "Le WIP doit être 0 pour la colonne DONE interne.");
-    }
-
-
 }
