@@ -64,20 +64,20 @@ public class StoryController {
             columnsCollection = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
             columns = columnsCollection.stream().collect(Collectors.toList());
         }
-        
+
         BoardColumn backlogColumn = columns.stream()
                 .filter(col -> col.getName().equals("BACKLOG"))
                 .findFirst()
                 .orElse(null);
-        
+
         if (backlogColumn == null) {
             // Fallback: if no backlog column found, create one
             backlogColumn = new BoardColumn(boardId, "BACKLOG", 1, 0);
             repoFactory.getBoardColumnRepo().persist(backlogColumn);
         }
-        
+
         long backlogColumnId = backlogColumn.getId();
-        
+
         if (backlogColumn.getMaxStories() > 0) {
             long currentStoriesCount = repoFactory.getStoryRepo()
                     .findAll().stream()
@@ -145,15 +145,56 @@ public class StoryController {
 
         if (columnId != null && columnId != story.getColumnId()) {
             BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(columnId);
-            if (targetColumn != null && targetColumn.getMaxStories() > 0) {
-                long targetColIdPrimitive = columnId.longValue();
-                long currentStoriesCount = repoFactory.getStoryRepo().findAll().stream()
-                        .filter(s -> s.getBoardId() == boardId && s.getColumnId() == targetColIdPrimitive)
-                        .count();
 
-                if (currentStoriesCount >= targetColumn.getMaxStories()) {
+            if (targetColumn != null) {
+                long maxWip = targetColumn.getMaxStories(); // On lit directement la limite
+                long currentStoriesCount = 0;
+
+                if (maxWip > 0 && (targetColumn.getName().endsWith(" - DOING") || targetColumn.getName().endsWith(" - DONE"))) {
+                    // Cible : un des éléments d'un groupe splité. On compte le groupe entier.
+                    String baseName = targetColumn.getName().replace(" - DOING", "").replace(" - DONE", "");
+
+                    BoardColumn columnDoing = repoFactory.getBoardColumnRepo().findByBoardId(boardId).stream()
+                            .filter(col -> col.getName().equals(baseName + " - DOING"))
+                            .findFirst()
+                            .orElse(null);
+
+                    BoardColumn columnDone = repoFactory.getBoardColumnRepo().findByBoardId(boardId).stream()
+                            .filter(col -> col.getName().equals(baseName + " - DONE"))
+                            .findFirst()
+                            .orElse(null);
+
+                    if (columnDoing != null && columnDone != null) { // On s'assure que les deux existent
+
+                        long doingCount = repoFactory.getStoryRepo().findAll().stream()
+                                .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnDoing.getId())
+                                .count();
+
+                        long doneCount = repoFactory.getStoryRepo().findAll().stream()
+                                .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnDone.getId())
+                                .count();
+
+                        currentStoriesCount = doingCount + doneCount;
+                    } else {
+                        // Fallback: Si un des deux manque, on compte juste dans la colonne cible.
+                        currentStoriesCount = repoFactory.getStoryRepo().findAll().stream()
+                                .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId.longValue())
+                                .count();
+                    }
+                } else if (maxWip > 0) {
+                    // Colonne simple (maxWip > 0)
+                    currentStoriesCount = repoFactory.getStoryRepo().findAll().stream()
+                            .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId.longValue())
+                            .count();
+                }
+
+
+                // La story est déplacée, on ajoute 1 au compte
+                long finalCount = currentStoriesCount + 1;
+
+                if (maxWip > 0 && finalCount > maxWip) {
                     ModelAndView mav = showEditForm(boardId, storyId);
-                    mav.addObject("error", "La colonne est pleine");
+                    mav.addObject("error", "Limite WIP atteinte (" + currentStoriesCount + "/" + maxWip + ")");
                     return mav;
                 }
             }
@@ -188,11 +229,55 @@ public class StoryController {
 
         long targetSwimlaneId = (swimlaneId != null) ? swimlaneId : story.getSwimlaneId();
 
-        if (targetColumn.getMaxStories() > 0 && (story.getColumnId() != columnId || story.getSwimlaneId() != targetSwimlaneId)) {
-            long count = repoFactory.getStoryRepo().findAll().stream()
-                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId && s.getSwimlaneId() == targetSwimlaneId)
-                    .count();
-            if (count >= targetColumn.getMaxStories()) {
+        if (targetColumn.getMaxStories() > 0 || targetColumn.getName().endsWith(" - DOING") || targetColumn.getName().endsWith(" - DONE")) {
+            long maxWip = targetColumn.getMaxStories(); // On lit la limite directement (elle est la même pour DOING/DONE)
+            long count = 0;
+
+            if (targetColumn.getName().endsWith(" - DOING") || targetColumn.getName().endsWith(" - DONE")) {
+                // Cible : un des éléments d'un groupe splité. On compte le groupe entier.
+                String baseName = targetColumn.getName().replace(" - DOING", "").replace(" - DONE", "");
+
+                BoardColumn columnDoing = repoFactory.getBoardColumnRepo().findByBoardId(boardId).stream()
+                        .filter(col -> col.getName().equals(baseName + " - DOING"))
+                        .findFirst()
+                        .orElse(null);
+
+                BoardColumn columnDone = repoFactory.getBoardColumnRepo().findByBoardId(boardId).stream()
+                        .filter(col -> col.getName().equals(baseName + " - DONE"))
+                        .findFirst()
+                        .orElse(null);
+
+                if (maxWip > 0 && columnDoing != null && columnDone != null) {
+                    // Compter les stories dans le DOING et le DONE interne, pour la swimlane cible
+                    long storiesInDoing = repoFactory.getStoryRepo().findAll().stream()
+                            .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnDoing.getId() && s.getSwimlaneId() == targetSwimlaneId)
+                            .count();
+
+                    long storiesInDone = repoFactory.getStoryRepo().findAll().stream()
+                            .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnDone.getId() && s.getSwimlaneId() == targetSwimlaneId)
+                            .count();
+
+                    count = storiesInDoing + storiesInDone;
+                } else {
+                    // Si maxWip = 0 ou structure inconsistante, on passe la vérification.
+                    count = 0;
+                }
+
+            } else {
+                // Colonne simple (non splitée)
+                maxWip = targetColumn.getMaxStories();
+                count = repoFactory.getStoryRepo().findAll().stream()
+                        .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId && s.getSwimlaneId() == targetSwimlaneId)
+                        .count();
+            }
+
+            // Vérification finale
+            // Si la story change de colonne/swimlane (ou de groupe splité), on ajoute 1 au compte
+            if (story.getColumnId() != columnId || story.getSwimlaneId() != targetSwimlaneId) {
+                count++;
+            }
+
+            if (maxWip > 0 && count > maxWip) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Column is full");
             }
         }
@@ -211,7 +296,7 @@ public class StoryController {
             story.setPosition(maxPosition + 1);
 
             repoFactory.getStoryRepo().findAll().stream()
-                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == oldColumnId 
+                    .filter(s -> s.getBoardId() == boardId && s.getColumnId() == oldColumnId
                             && s.getSwimlaneId() == oldSwimlaneId && s.getPosition() > oldPosition)
                     .forEach(s -> {
                         s.setPosition(s.getPosition() - 1);
@@ -220,13 +305,13 @@ public class StoryController {
         } else {
             if (position != null) {
                 int targetPosition = position;
-                
+
                 if (targetPosition != oldPosition) {
                     if (targetPosition < oldPosition) {
                         repoFactory.getStoryRepo().findAll().stream()
-                                .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId 
+                                .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId
                                         && s.getSwimlaneId() == targetSwimlaneId
-                                        && s.getId() != storyId 
+                                        && s.getId() != storyId
                                         && s.getPosition() >= targetPosition && s.getPosition() < oldPosition)
                                 .forEach(s -> {
                                     s.setPosition(s.getPosition() + 1);
@@ -234,9 +319,9 @@ public class StoryController {
                                 });
                     } else {
                         repoFactory.getStoryRepo().findAll().stream()
-                                .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId 
+                                .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId
                                         && s.getSwimlaneId() == targetSwimlaneId
-                                        && s.getId() != storyId 
+                                        && s.getId() != storyId
                                         && s.getPosition() > oldPosition && s.getPosition() <= targetPosition)
                                 .forEach(s -> {
                                     s.setPosition(s.getPosition() - 1);

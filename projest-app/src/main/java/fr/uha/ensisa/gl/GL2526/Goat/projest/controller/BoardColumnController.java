@@ -81,7 +81,7 @@ public class BoardColumnController {
             repoFactory.getBoardColumnRepo().persist(columnDoing);
 
             // 2. Colonne DONE interne (WIP à 0)
-            BoardColumn columnDone = new BoardColumn(boardId, baseName + " - DONE", targetPosition + 1, 0); // <--- WIP forcé à 0 ici
+            BoardColumn columnDone = new BoardColumn(boardId, baseName + " - DONE", targetPosition + 1, maxStories); // <-- CORRECTION: utilise maxStories
             repoFactory.getBoardColumnRepo().persist(columnDone);
 
         } else {
@@ -283,7 +283,7 @@ public class BoardColumnController {
         // 3. Mettre à jour la colonne -DONE
         // Attention : la colonne DONE a toujours un maxStories de 0 (WIP non applicable ici)
         columnDone.setName(baseNameTrimmed + " - DONE");
-        columnDone.setMaxStories(0);
+        columnDone.setMaxStories(newMaxStories); // <-- CORRECTION: utilise newMaxStories
         repoFactory.getBoardColumnRepo().persist(columnDone);
 
         return "redirect:/boards/" + boardId;

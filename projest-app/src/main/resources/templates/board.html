@@ -644,40 +644,44 @@
 
                 // --- LOGIQUE WIP POUR LE GROUPE ENTIER (DOING + DONE) ---
                 let maxWip = max;
-                let currentCount = 0; // Calculé plus loin
+                let currentCount = 0;
                 let baseName = null;
+                let isTargetSplit = false;
 
                 // Détecter si nous sommes dans une colonne interne de split
-                if (targetColumnId.endsWith(' - DOING')) {
-                    baseName = targetColumnId.replace(' - DOING', '');
-                } else if (targetColumnId.endsWith(' - DONE')) {
-                    baseName = targetColumnId.replace(' - DONE', '');
+                if (targetColumnId.endsWith(' - DOING') || targetColumnId.endsWith(' - DONE')) {
+                    baseName = targetColumnId.replace(' - DOING', '').replace(' - DONE', '');
+                    isTargetSplit = true;
                 }
 
-                if (baseName) {
-                    // Trouver l'ID de la colonne DOING (qui porte la limite du groupe)
-                    const doingColumnId = baseName + ' - DOING';
-                    const doneColumnId = baseName + ' - DONE';
-                    const headerCell = document.querySelector(`.column-header-cell[data-column-id="${doingColumnId}"]`);
+                if (isTargetSplit) {
+                    // C'est un groupe splité. On vérifie la limite totale (DOING + DONE)
 
-                    if (headerCell) {
-                        maxWip = parseInt(headerCell.dataset.maxStories || 0); // Limite réelle du groupe
+                    // Trouver l'en-tête du groupe, peu importe si on a droppé dans DOING ou DONE.
+                    const targetCell = list.closest('.column-group-content').closest('.grid-cell');
+
+                    if (targetCell && targetCell.classList.contains('column-group-header')) {
+                        // L'en-tête porte l'ID de la colonne DOING (columnId) et l'ID de la colonne DONE (doneColumnId)
+                        const doingColumnId = targetCell.dataset.columnId; // ID numérique du DOING
+                        const doneColumnId = targetCell.dataset.doneColumnId; // ID numérique du DONE
+
+                        // Récupérer la limite WIP du groupe
+                        maxWip = parseInt(targetCell.dataset.maxStories || 0);
 
                         if (maxWip > 0) {
                             const targetRow = list.closest('.swimlane-row');
 
                             if (targetRow) {
-                                // Compter les cartes SANS la carte en cours de déplacement
+                                // Compter toutes les cartes existantes dans le groupe, en ignorant la carte qui est DRAGGING
+                                // On utilise les ID numériques pour les sélecteurs
                                 const doingList = targetRow.querySelector(`.story-list[data-column-id="${doingColumnId}"][data-swimlane-id="${targetSwimlaneId}"]`);
                                 const doneList = targetRow.querySelector(`.story-list[data-column-id="${doneColumnId}"][data-swimlane-id="${targetSwimlaneId}"]`);
 
-                                // Compter toutes les cartes existantes dans le groupe, en ignorant la carte qui est DRAGGING
                                 if (doingList) currentCount += doingList.querySelectorAll('.story-card:not(.dragging)').length;
                                 if (doneList) currentCount += doneList.querySelectorAll('.story-card:not(.dragging)').length;
 
-                                // Vérifier si la carte vient d'un autre groupe ou d'une colonne simple.
-                                // Si l'ancienne colonne ne fait PAS partie de ce groupe splité, la carte va faire augmenter le compte total.
-                                const isComingFromOutsideGroup = !originalColumnId || !originalColumnId.startsWith(baseName);
+                                // La carte vient de l'extérieur si son ID de colonne d'origine n'est ni le DOING ni le DONE du groupe
+                                const isComingFromOutsideGroup = !originalColumnId || (originalColumnId !== doingColumnId && originalColumnId !== doneColumnId);
 
                                 if (isComingFromOutsideGroup) {
                                     currentCount += 1; // La carte entrante compte pour +1
@@ -703,7 +707,7 @@
                     if (currentCount > maxWip) {
                         showToast(`⚠️ Column/Group WIP limit reached (${currentCount}/${maxWip})`);
                         draggedStoryId = null;
-                        return;
+                        return; // BLOCAGE CÔTÉ CLIENT
                     }
                 }
 
@@ -734,6 +738,19 @@
                         method: 'POST',
                         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
                         body: new URLSearchParams(params)
+                    }).then(response => {
+                        // Gérer l'échec du serveur (rejet du WIP)
+                        if (!response.ok) {
+                            // Lire le message d'erreur du corps de la réponse du serveur (ex: "Column is full")
+                            response.text().then(errorMessage => {
+                                showToast("⚠️ Move rejected: " + errorMessage);
+                                // Forcer le rechargement pour restaurer la position correcte de la carte
+                                window.location.reload();
+                            });
+                        }
+                    }).catch(error => {
+                        showToast(`Error communicating with server: ${error.message}`);
+                        window.location.reload();
                     });
                 }
                 draggedStoryId = null;
