@@ -48,8 +48,7 @@ integration-test:
   stage: integration-test
   image: maven:3-eclipse-temurin-21-alpine
   services:
-    # Utilisation de l'image Selenium Grid 4 plus stable
-    - name: selenium/standalone-chrome:4.18.1-20240226 # Image stable V4
+    - name: selenium/standalone-chrome:4.19.1 # Tentative avec un tag moins spécifique et récent
       alias: selenium
       # Pour forcer le mapping des ports dans le runner (optionnel mais très fiable)
       # variables:
