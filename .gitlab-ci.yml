@@ -42,20 +42,25 @@ unit-test:
       - "**/target/site/jacoco/"
 
 # ============================
-# 3️⃣ INTEGRATION TESTS (CORRIGÉ)
+# 3️⃣ INTEGRATION TESTS (CORRIGÉ POUR LE RÉSEAU)
 # ============================
 integration-test:
   stage: integration-test
   image: maven:3-eclipse-temurin-21-alpine
   services:
-    - name: selenium/standalone-chrome:4.19.1 # Tentative avec un tag moins spécifique et récent
+    - name: selenium/standalone-chrome:4.19.1
       alias: selenium
-      # Pour forcer le mapping des ports dans le runner (optionnel mais très fiable)
-      # variables:
-      #   SE_PORT: 4444 # Normalement 4444 par défaut
   script:
+    # 1. Résoudre l'adresse IP du conteneur du Job (le serveur Spring)
+    # Ceci trouve l'adresse IP interne du conteneur 'maven' qui exécute l'application.
+    - export APP_HOST=$(ip a | grep inet | grep global | awk '{print $2}' | head -n 1 | cut -d/ -f1)
+    - echo "APP_HOST (Job Host IP) résolu à : $APP_HOST"
+
+    # 2. Exécuter le clean install (sans tests)
     - mvn $MAVEN_CLI_OPTS clean install -DskipTests
-    - mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true -Dhost=selenium -Dservlet.port=9091 # Ajout explicite de l'hôte
+
+    # 3. Exécuter Failsafe, en forçant le navigateur Selenium à utiliser l'IP du Job Host (et non 'selenium')
+    - mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true -Dhost=$APP_HOST -Dservlet.port=9091
   artifacts:
     reports:
       junit:
