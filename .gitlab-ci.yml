@@ -35,6 +35,9 @@ unit-test:
     paths:
       - "**/target/site/jacoco/"
 
+# ============================
+# 3️⃣ INTEGRATION TESTS
+# ============================
 integration-test:
   stage: integration-test
   image: maven:3-eclipse-temurin-21-alpine
@@ -42,11 +45,13 @@ integration-test:
     - name: selenium/standalone-chrome:4.19.1
       alias: selenium
   script:
+    # Récupère l'IP du Job Host pour la connexion (Solution au ERR_CONNECTION_REFUSED)
     - export APP_HOST=$(ip a | grep inet | grep global | awk '{print $2}' | head -n 1 | cut -d/ -f1)
     - echo "APP_HOST (Job Host IP) résolu à : $APP_HOST"
 
     - mvn $MAVEN_CLI_OPTS clean install -DskipTests
 
+    # Exécute les tests en forçant l'hôte de l'application à être l'IP dynamique
     - mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true -Dhost=$APP_HOST -Dservlet.port=9091
   artifacts:
     reports:
@@ -65,6 +70,9 @@ static-analysis:
     paths:
       - "**/target/spotbugsXml.xml"
 
+# ============================
+# 4️⃣ DEPLOY (DOCKER via KANIKO)
+# ============================
 deploy-docker:
   stage: deploy
   image:
@@ -104,6 +112,10 @@ deploy-docker:
       rm -f .dockerignore
 
       /kaniko/executor --cleanup --registry-mirror docker.cluster.ensisa.uha.fr --context $CI_PROJECT_DIR --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
+
+# ============================
+# 5️⃣ RUN (KUBERNETES)
+# ============================
 
 .kubernetes: &kubernetes
   stage: run
