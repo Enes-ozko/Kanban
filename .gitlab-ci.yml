@@ -44,12 +44,11 @@ integration-test:
   services:
     - name: selenium/standalone-chrome:4.19.1
       alias: selenium
-  script:
-    # Chaque ligne est un élément de la liste, précédé d'un tiret et un espace
-    - export APP_HOST=$(ip a | grep inet | grep global | awk '{print $2}' | head -n 1 | cut -d/ -f1)
-    - echo "APP_HOST (Job Host IP) résolu à : $APP_HOST"
-    - mvn $MAVEN_CLI_OPTS clean install -DskipTests
-    - mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true -Dhost=$APP_HOST -Dservlet.port=9091
+  script: |
+    export APP_HOST=$(ip a | grep inet | grep global | awk '{print $2}' | head -n 1 | cut -d/ -f1)
+    echo "APP_HOST (Job Host IP) résolu à : $APP_HOST"
+    mvn $MAVEN_CLI_OPTS clean install -DskipTests
+    mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true -Dhost=$APP_HOST -Dservlet.port=9091
   artifacts:
     reports:
       junit:
