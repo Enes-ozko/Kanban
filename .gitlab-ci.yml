@@ -45,13 +45,12 @@ integration-test:
     - name: selenium/standalone-chrome:4.19.1
       alias: selenium
   script:
-    # Récupère l'IP du Job Host pour la connexion (Solution au ERR_CONNECTION_REFUSED)
+    # --- TOUTES LES COMMANDES DOIVENT COMMENCER PAR UN TIRE RETRACTÉ ---
     - export APP_HOST=$(ip a | grep inet | grep global | awk '{print $2}' | head -n 1 | cut -d/ -f1)
     - echo "APP_HOST (Job Host IP) résolu à : $APP_HOST"
 
     - mvn $MAVEN_CLI_OPTS clean install -DskipTests
 
-    # Exécute les tests en forçant l'hôte de l'application à être l'IP dynamique
     - mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true -Dhost=$APP_HOST -Dservlet.port=9091
   artifacts:
     reports:
