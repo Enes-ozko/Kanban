@@ -28,7 +28,7 @@ compile:
     - mvn $MAVEN_CLI_OPTS clean compile
 
 # ============================
-# 2️⃣ UNIT TESTS & STATIC ANALYSIS
+# 2️⃣ UNIT TESTS
 # ============================
 unit-test:
   stage: test
@@ -41,32 +41,22 @@ unit-test:
     paths:
       - "**/target/site/jacoco/"
 
-static-analysis:
-  stage: test
-  script:
-    - mvn $MAVEN_CLI_OPTS install -DskipTests -Djacoco.skip=true spotbugs:spotbugs
-  artifacts:
-    paths:
-      - "**/target/spotbugsXml.xml"
-
 # ============================
-# 3️⃣ INTEGRATION TESTS (SELENIUM)
+# 3️⃣ INTEGRATION TESTS (CORRIGÉ)
 # ============================
 integration-test:
   stage: integration-test
   image: maven:3-eclipse-temurin-21-alpine
   services:
-    # Le service Selenium est maintenant joignable via l'alias 'selenium'
-    - name: selenium/standalone-chrome
+    # Utilisation de l'image Selenium Grid 4 plus stable
+    - name: selenium/standalone-chrome:4.18.1-20240226 # Image stable V4
       alias: selenium
+      # Pour forcer le mapping des ports dans le runner (optionnel mais très fiable)
+      # variables:
+      #   SE_PORT: 4444 # Normalement 4444 par défaut
   script:
-    # 1. Nettoyage et installation (sauter les tests unitaires)
     - mvn $MAVEN_CLI_OPTS clean install -DskipTests
-
-    # 2. Exécution des tests d'intégration avec Failsafe.
-    # CORRECTION DU RÉSEAU : Utilise Dhost=localhost pour permettre au conteneur Selenium
-    # de joindre l'application Spring Boot tournant sur le conteneur du Job (sur le port 9091).
-    - mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true -Dhost=localhost
+    - mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true -Dhost=selenium -Dservlet.port=9091 # Ajout explicite de l'hôte
   artifacts:
     reports:
       junit:
@@ -75,6 +65,14 @@ integration-test:
       - "**/target/*.jar"
       - "**/target/*.war"
     expire_in: 1 hour
+
+static-analysis:
+  stage: test
+  script:
+    - mvn $MAVEN_CLI_OPTS install -DskipTests -Djacoco.skip=true spotbugs:spotbugs
+  artifacts:
+    paths:
+      - "**/target/spotbugsXml.xml"
 
 # ============================
 # 4️⃣ DEPLOY (DOCKER via KANIKO)
@@ -93,7 +91,6 @@ deploy-docker:
   script:
     - |
       echo "=== DÉBUT DU DEBUG ==="
-      # Recherche l'artefact JAR
       WARFILE=$(find projest-app/target -name "projest-app-*.jar" ! -name "original-*.jar" -type f | head -n 1)
       
       if [ -z "$WARFILE" ]; then
@@ -103,11 +100,9 @@ deploy-docker:
       
       echo "✅ Artefact sélectionné : $WARFILE"
       
-      # Configuration de l'authentification Docker (Kaniko)
       mkdir -p /kaniko/.docker
       echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
       
-      # Génération du Dockerfile
       echo "FROM eclipse-temurin:21-jre" > Dockerfile
       echo "WORKDIR /app" >> Dockerfile
       echo "EXPOSE 9091" >> Dockerfile
@@ -118,16 +113,15 @@ deploy-docker:
       cat Dockerfile
       echo "============================="
       
+      echo "Suppression du .dockerignore pour autoriser la copie du JAR..."
       rm -f .dockerignore
       
-      # Exécution de Kaniko pour construire et pusher l'image
       /kaniko/executor --cleanup --registry-mirror docker.cluster.ensisa.uha.fr --context $CI_PROJECT_DIR --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
 
 # ============================
 # 5️⃣ RUN (KUBERNETES)
 # ============================
 
-# Définition du modèle Kubernetes réutilisable
 .kubernetes: &kubernetes
   stage: run
   image: docker-private.cluster.ensisa.uha.fr/docker/kubectl
@@ -146,7 +140,7 @@ deploy-docker:
     # Secret
     - kubectl -n ${NAMESPACE} create secret docker-registry $APP_NAME-registry-secret --docker-server=${CI_REGISTRY} --docker-username=${CI_DEPLOY_USER} --docker-password=${CI_DEPLOY_PASSWORD} --dry-run -o yaml | kubectl -n ${NAMESPACE} apply -f -
 
-    # Génération du fichier app.yml (Deployment, Service, Ingress)
+    # Génération du fichier app.yml
     - |
       echo "
       apiVersion: apps/v1
@@ -217,12 +211,10 @@ deploy-docker:
                     number: 80
       " > app.yml
 
-    # Application des changements Kubernetes
+    # Debug et Application
     - cat app.yml
     - kubectl ${ACTION} -f app.yml
     - kubectl -n $NAMESPACE rollout restart deployment $APP_NAME 2>/dev/null || /bin/true
-
-    # Debug et Monitoring
     - echo "=== ATTENTE DE 10s POUR LE DEMARRAGE ==="
     - sleep 10
     - echo "=== ETAT DES PODS ==="
@@ -234,7 +226,6 @@ deploy-docker:
     reports:
       dotenv: deploy.env
 
-# Jobs d'exécution
 deploy-staging:
   <<: *kubernetes
   variables:
@@ -260,7 +251,6 @@ deploy-prod:
     - if: '$CI_COMMIT_REF_NAME == "master"'
       when: manual
 
-# Jobs d'arrêt
 stop-staging:
   <<: *kubernetes
   variables:
