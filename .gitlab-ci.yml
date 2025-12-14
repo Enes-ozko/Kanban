@@ -19,17 +19,11 @@ stages:
   - deploy
   - run
 
-# ============================
-# 1️⃣ BUILD
-# ============================
 compile:
   stage: build
   script:
     - mvn $MAVEN_CLI_OPTS clean compile
 
-# ============================
-# 2️⃣ UNIT TESTS
-# ============================
 unit-test:
   stage: test
   script:
@@ -41,9 +35,6 @@ unit-test:
     paths:
       - "**/target/site/jacoco/"
 
-# ============================
-# 3️⃣ INTEGRATION TESTS (CORRIGÉ POUR LE RÉSEAU)
-# ============================
 integration-test:
   stage: integration-test
   image: maven:3-eclipse-temurin-21-alpine
@@ -51,15 +42,11 @@ integration-test:
     - name: selenium/standalone-chrome:4.19.1
       alias: selenium
   script:
-    # 1. Résoudre l'adresse IP du conteneur du Job (le serveur Spring)
-    # Ceci trouve l'adresse IP interne du conteneur 'maven' qui exécute l'application.
     - export APP_HOST=$(ip a | grep inet | grep global | awk '{print $2}' | head -n 1 | cut -d/ -f1)
     - echo "APP_HOST (Job Host IP) résolu à : $APP_HOST"
 
-    # 2. Exécuter le clean install (sans tests)
     - mvn $MAVEN_CLI_OPTS clean install -DskipTests
 
-    # 3. Exécuter Failsafe, en forçant le navigateur Selenium à utiliser l'IP du Job Host (et non 'selenium')
     - mvn $MAVEN_CLI_OPTS verify -f projest-app/ -Dselenium.remote.browser=true -Dsurefire.skip=true -Dhost=$APP_HOST -Dservlet.port=9091
   artifacts:
     reports:
@@ -78,9 +65,6 @@ static-analysis:
     paths:
       - "**/target/spotbugsXml.xml"
 
-# ============================
-# 4️⃣ DEPLOY (DOCKER via KANIKO)
-# ============================
 deploy-docker:
   stage: deploy
   image:
@@ -96,55 +80,46 @@ deploy-docker:
     - |
       echo "=== DÉBUT DU DEBUG ==="
       WARFILE=$(find projest-app/target -name "projest-app-*.jar" ! -name "original-*.jar" -type f | head -n 1)
-      
+
       if [ -z "$WARFILE" ]; then
         echo "❌ ERREUR : Aucun JAR trouvé !"
         exit 1
       fi
-      
+
       echo "✅ Artefact sélectionné : $WARFILE"
-      
+
       mkdir -p /kaniko/.docker
       echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
-      
+
       echo "FROM eclipse-temurin:21-jre" > Dockerfile
       echo "WORKDIR /app" >> Dockerfile
       echo "EXPOSE 9091" >> Dockerfile
       echo "COPY $WARFILE app.jar" >> Dockerfile
       echo "ENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]" >> Dockerfile
-      
+
       echo "=== CONTENU DU DOCKERFILE ==="
       cat Dockerfile
       echo "============================="
-      
-      echo "Suppression du .dockerignore pour autoriser la copie du JAR..."
-      rm -f .dockerignore
-      
-      /kaniko/executor --cleanup --registry-mirror docker.cluster.ensisa.uha.fr --context $CI_PROJECT_DIR --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
 
-# ============================
-# 5️⃣ RUN (KUBERNETES)
-# ============================
+      rm -f .dockerignore
+
+      /kaniko/executor --cleanup --registry-mirror docker.cluster.ensisa.uha.fr --context $CI_PROJECT_DIR --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
 
 .kubernetes: &kubernetes
   stage: run
   image: docker-private.cluster.ensisa.uha.fr/docker/kubectl
   script:
-    # Setup kubectl
     - kubectl config set-cluster k8s --server="${K8S_SERVER}" --certificate-authority=${K8S_CERTIFICATE_AUTHORITY}
     - kubectl config set-credentials gitlab-ci --token="${K8S_USER_TOKEN}"
     - kubectl config set-context default --cluster=k8s --user=gitlab-ci
     - kubectl config use-context default
 
-    # Variables et Environnement
     - APP_NAME=$(echo "${CI_PROJECT_NAMESPACE}-${CI_PROJECT_NAME}" | tr '[:upper:]' '[:lower:]')
     - NAMESPACE="gitlab-cd-${ENV}"
     - echo "DYNAMIC_URL=https://${ENV}.cluster.ensisa.uha.fr/${APP_NAME}/boards" > deploy.env
 
-    # Secret
     - kubectl -n ${NAMESPACE} create secret docker-registry $APP_NAME-registry-secret --docker-server=${CI_REGISTRY} --docker-username=${CI_DEPLOY_USER} --docker-password=${CI_DEPLOY_PASSWORD} --dry-run -o yaml | kubectl -n ${NAMESPACE} apply -f -
 
-    # Génération du fichier app.yml
     - |
       echo "
       apiVersion: apps/v1
@@ -215,7 +190,6 @@ deploy-docker:
                     number: 80
       " > app.yml
 
-    # Debug et Application
     - cat app.yml
     - kubectl ${ACTION} -f app.yml
     - kubectl -n $NAMESPACE rollout restart deployment $APP_NAME 2>/dev/null || /bin/true
@@ -281,9 +255,6 @@ stop-prod:
     - if: '$CI_COMMIT_REF_NAME == "master"'
       when: manual
 
-# ============================
-# 6️⃣ PAGES (Rapports Maven)
-# ============================
 pages:
   stage: deploy
   script:

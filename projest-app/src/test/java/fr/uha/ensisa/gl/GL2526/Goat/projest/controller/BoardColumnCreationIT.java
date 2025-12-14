@@ -10,26 +10,21 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
-import java.util.List;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class BoardColumnCreationIT {
 
     private WebDriver driver;
-    private String host;
-    private String port;
 
     @BeforeAll
     public void setupWebDriver() throws Exception {
-        host = System.getProperty("host", "localhost");
-        port = System.getProperty("servlet.port", "9091");
+        String remoteProperty = System.getProperty("selenium.remote.browser");
 
         ChromeOptions options = new ChromeOptions();
         options.addArguments("--remote-allow-origins=*");
         options.addArguments("--no-sandbox");
         options.addArguments("--disable-dev-shm-usage");
 
-        String remoteProperty = System.getProperty("selenium.remote.browser");
         if (remoteProperty != null && "true".equalsIgnoreCase(remoteProperty)) {
             driver = new org.openqa.selenium.remote.RemoteWebDriver(
                     new java.net.URL("http://selenium:4444"), options);
@@ -50,10 +45,11 @@ public class BoardColumnCreationIT {
     }
 
     private String getBaseUrl() {
-        return "http://" + host + ":" + port;
+        String currentHost = System.getProperty("host", "localhost");
+        String currentPort = System.getProperty("servlet.port", "9091");
+        return "http://" + currentHost + ":" + currentPort;
     }
 
-    // --- UTILITAIRE : Trouve la zone de drop via le Header ---
     private WebElement getStoryListByColumnName(String columnName) {
         WebElement headerTitle = driver.findElement(By.xpath(
                 "//div[contains(@class, 'column-title') and contains(text(), '" + columnName + "')]"
@@ -63,7 +59,6 @@ public class BoardColumnCreationIT {
         return driver.findElement(By.cssSelector(".story-list[data-column-id='" + columnId + "']"));
     }
 
-    // --- UTILITAIRE : Création de colonne ---
     private void createColumnSafe(String name) {
         WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
         WebElement btn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@href, '/columns/new')]")));
@@ -77,7 +72,6 @@ public class BoardColumnCreationIT {
         ));
     }
 
-    // --- UTILITAIRE : Création de story ---
     private void createStoryInBacklog(String storyTitle, WebDriverWait wait) {
         String currentUrl = driver.getCurrentUrl();
         String boardId = currentUrl.substring(currentUrl.lastIndexOf('/') + 1);
@@ -96,7 +90,6 @@ public class BoardColumnCreationIT {
         ));
     }
 
-    // --- UTILITAIRE : Drag & Drop ---
     private void dragAndDropStory(WebElement storyElement, WebElement targetList) throws InterruptedException {
         JavascriptExecutor js = (JavascriptExecutor) driver;
         js.executeScript("arguments[0].scrollIntoView({block: 'center'});", targetList);
@@ -119,7 +112,6 @@ public class BoardColumnCreationIT {
         Thread.sleep(1000);
     }
 
-    // --- IT_01 ---
     @Test
     @DisplayName("IT_01: Création et Affichage")
     public void testColumnCreationAndDisplay() throws InterruptedException {
@@ -128,7 +120,6 @@ public class BoardColumnCreationIT {
         driver.findElement(By.name("name")).sendKeys(uniqueBoardName);
         driver.findElement(By.cssSelector("button[type='submit']")).click();
 
-        // CORRECTION: Retrouver et cliquer la carte APRÈS la redirection
         WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
         wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + uniqueBoardName + "')]]"))).click();
 
@@ -136,7 +127,6 @@ public class BoardColumnCreationIT {
         Assertions.assertNotNull(driver.findElement(By.xpath("//div[contains(@class, 'column-title') and contains(text(), 'Ma Colonne Test')]")));
     }
 
-    // --- IT_02 ---
     @Test
     @DisplayName("IT_02: Edition et Suppression")
     public void testColumnLifecycle_EditAndDelete() throws InterruptedException {
@@ -172,7 +162,6 @@ public class BoardColumnCreationIT {
         Assertions.assertFalse(driver.getPageSource().contains("ColModifiee"));
     }
 
-    // --- IT_03 (CORRIGÉ) ---
     @Test
     @DisplayName("IT_03: Déplacement de colonne par Drag and Drop")
     public void testColumnMove_DragAndDrop() throws InterruptedException {
@@ -182,7 +171,6 @@ public class BoardColumnCreationIT {
         driver.findElement(By.cssSelector("button[type='submit']")).click();
 
         WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
-        // CORRECTION: Retrouver et cliquer la carte APRÈS la redirection
         wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]"))).click();
 
         createColumnSafe("Col A");
@@ -191,7 +179,6 @@ public class BoardColumnCreationIT {
         wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[contains(@class, 'column-title') and contains(text(), 'Col A')]")));
         wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[contains(@class, 'column-title') and contains(text(), 'Col B')]")));
 
-        // CORRECTION : Trouver directement les parents .column-header-cell (éléments draggable)
         WebElement headerA = driver.findElement(By.xpath(
                 "//div[contains(@class, 'column-header-cell') and .//div[contains(@class, 'column-title') and contains(text(), 'Col A')]]"
         ));
@@ -209,7 +196,6 @@ public class BoardColumnCreationIT {
         Thread.sleep(1000);
     }
 
-    // --- IT_04 ---
     @Test
     @DisplayName("IT_04: Cycle de Vie des Colonnes Split")
     public void testSplitColumnLifecycle() throws InterruptedException {
@@ -255,7 +241,6 @@ public class BoardColumnCreationIT {
         ));
     }
 
-    // --- IT_05 ---
     @Test
     @DisplayName("IT_05: Interdiction de suppression de colonne avec Stories")
     public void testColumnDeletionBlockedByStories() throws InterruptedException {
@@ -285,12 +270,11 @@ public class BoardColumnCreationIT {
 
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("errorToast")));
         WebElement toast = driver.findElement(By.id("errorToast"));
-        Assertions.assertTrue(toast.getText().contains("Cannot delete column") || toast.getText().contains("contient"), "Message d'erreur attendu");
+        Assertions.assertTrue(toast.getText().contains("Cannot delete column") || toast.getText().contains("contient"));
 
         Assertions.assertTrue(driver.getPageSource().contains(colName));
     }
 
-    // --- IT_06 ---
     @Test
     @DisplayName("IT_06: Blocage du Drag & Drop par la limite WIP")
     public void testWIPLimitBlockingDragAndDrop() throws InterruptedException {
@@ -318,22 +302,18 @@ public class BoardColumnCreationIT {
 
         WebElement targetList = getStoryListByColumnName(colName);
 
-        // A. Déplacer Story A -> OK
         WebElement storyA = driver.findElement(By.xpath("//div[contains(@class, 'story-card') and .//span[contains(text(), 'Story A')]]"));
         dragAndDropStory(storyA, targetList);
 
-        // Vérifier que A est bien dans la cible
         wait.until(ExpectedConditions.presenceOfElementLocated(
                 By.cssSelector(".story-list[data-column-id='" + targetList.getAttribute("data-column-id") + "'] span")
         ));
 
-        // B. Tenter Story B -> Echec
         WebElement storyB = driver.findElement(By.xpath("//div[contains(@class, 'story-card') and .//span[contains(text(), 'Story B')]]"));
         dragAndDropStory(storyB, targetList);
 
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("errorToast")));
         WebElement errorToast = driver.findElement(By.id("errorToast"));
-        Assertions.assertTrue(errorToast.getText().contains("rejected") || errorToast.getText().contains("limit") || errorToast.getText().contains("full"),
-                "On attend un message d'erreur 'limit reached' ou 'Move rejected'");
+        Assertions.assertTrue(errorToast.getText().contains("rejected") || errorToast.getText().contains("limit") || errorToast.getText().contains("full"));
     }
 }
