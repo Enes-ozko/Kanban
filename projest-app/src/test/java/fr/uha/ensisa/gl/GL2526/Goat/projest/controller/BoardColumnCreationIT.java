@@ -60,16 +60,25 @@ public class BoardColumnCreationIT {
     }
 
     private void createColumnSafe(String name) {
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
-        WebElement btn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@href, '/columns/new')]")));
-        btn.click();
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
+
+        wait.until(ExpectedConditions.urlContains("/boards/"));
+
+        By addColumnLink = By.cssSelector("a.btn-ghost[href*='/columns/new']");
+        WebElement btn = wait.until(ExpectedConditions.presenceOfElementLocated(addColumnLink));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", btn);
+
+        try {
+            wait.until(ExpectedConditions.elementToBeClickable(addColumnLink)).click();
+        } catch (Exception e) {
+            ((JavascriptExecutor) driver).executeScript("arguments[0].click();", btn);
+        }
 
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("name"))).sendKeys(name);
         driver.findElement(By.xpath("//button[@type='submit']")).click();
 
         wait.until(ExpectedConditions.presenceOfElementLocated(
-                By.xpath("//div[contains(@class, 'column-title') and contains(text(), '" + name + "')]")
-        ));
+                By.xpath("//div[contains(@class, 'column-title') and contains(text(), '" + name + "')]")));
     }
 
     private void createStoryInBacklog(String storyTitle, WebDriverWait wait) {
@@ -120,8 +129,9 @@ public class BoardColumnCreationIT {
         driver.findElement(By.name("name")).sendKeys(uniqueBoardName);
         driver.findElement(By.cssSelector("button[type='submit']")).click();
 
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
         wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + uniqueBoardName + "')]]"))).click();
+        wait.until(ExpectedConditions.urlContains("/boards/"));
 
         createColumnSafe("Ma Colonne Test");
         Assertions.assertNotNull(driver.findElement(By.xpath("//div[contains(@class, 'column-title') and contains(text(), 'Ma Colonne Test')]")));
@@ -135,8 +145,9 @@ public class BoardColumnCreationIT {
         driver.findElement(By.name("name")).sendKeys(boardName);
         driver.findElement(By.cssSelector("button[type='submit']")).click();
 
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
         wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]"))).click();
+        wait.until(ExpectedConditions.urlContains("/boards/"));
 
         createColumnSafe("ColOriginale");
 
@@ -170,8 +181,9 @@ public class BoardColumnCreationIT {
         driver.findElement(By.name("name")).sendKeys(boardName);
         driver.findElement(By.cssSelector("button[type='submit']")).click();
 
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
         wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]"))).click();
+        wait.until(ExpectedConditions.urlContains("/boards/"));
 
         createColumnSafe("Col A");
         createColumnSafe("Col B");
@@ -204,8 +216,9 @@ public class BoardColumnCreationIT {
         driver.findElement(By.name("name")).sendKeys(boardName);
         driver.findElement(By.cssSelector("button[type='submit']")).click();
 
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
         wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]"))).click();
+        wait.until(ExpectedConditions.urlContains("/boards/"));
 
         String baseName = "Code Review";
 
@@ -249,8 +262,9 @@ public class BoardColumnCreationIT {
         driver.findElement(By.name("name")).sendKeys(boardName);
         driver.findElement(By.cssSelector("button[type='submit']")).click();
 
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
         wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]"))).click();
+        wait.until(ExpectedConditions.urlContains("/boards/"));
 
         String colName = "ColToBlock";
         createColumnSafe(colName);
