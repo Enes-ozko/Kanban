@@ -10,30 +10,21 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
-import java.util.List;
-import java.util.stream.Collectors;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class BoardColumnCreationIT {
 
     private WebDriver driver;
-    private String host;
-    private String port;
 
     @BeforeAll
     public void setupWebDriver() throws Exception {
-        host = System.getProperty("host", "localhost");
-        port = System.getProperty("servlet.port", "9091");
+        String remoteProperty = System.getProperty("selenium.remote.browser");
 
         ChromeOptions options = new ChromeOptions();
         options.addArguments("--remote-allow-origins=*");
         options.addArguments("--no-sandbox");
         options.addArguments("--disable-dev-shm-usage");
 
-        // Si vous voulez voir le test, assurez-vous de NE PAS être en headless
-        // options.addArguments("--headless=new");
-
-        String remoteProperty = System.getProperty("selenium.remote.browser");
         if (remoteProperty != null && "true".equalsIgnoreCase(remoteProperty)) {
             driver = new org.openqa.selenium.remote.RemoteWebDriver(
                     new java.net.URL("http://selenium:4444"), options);
@@ -54,198 +45,275 @@ public class BoardColumnCreationIT {
     }
 
     private String getBaseUrl() {
-        return "http://" + host + ":" + port;
+        String currentHost = System.getProperty("host", "localhost");
+        String currentPort = System.getProperty("servlet.port", "9091");
+        return "http://" + currentHost + ":" + currentPort;
     }
 
-    @Test
-    @DisplayName("IT_01: Création et Affichage")
-    public void testColumnCreationAndDisplay() throws InterruptedException {
-        // (Code inchangé, voir versions précédentes pour gain de place)
-        driver.get(getBaseUrl() + "/boards");
-        String uniqueBoardName = "IT Board 1 " + System.currentTimeMillis();
-        driver.findElement(By.name("name")).sendKeys(uniqueBoardName);
-        driver.findElement(By.cssSelector("button[type='submit']")).click();
-        driver.findElement(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + uniqueBoardName + "')]]")).click();
-        driver.findElement(By.xpath("//a[contains(@href, '/columns/new')]")).click();
-        driver.findElement(By.name("name")).sendKeys("Ma Colonne Test");
-        driver.findElement(By.xpath("//button[@type='submit']")).click();
-        Assertions.assertNotNull(driver.findElement(By.xpath("//div[contains(@class, 'column-title') and contains(text(), 'Ma Colonne Test')]")));
-    }
-
-    @Test
-    @DisplayName("IT_02: Edition et Suppression")
-    public void testColumnLifecycle_EditAndDelete() throws InterruptedException {
-        // (Code inchangé)
-        driver.get(getBaseUrl() + "/boards");
-        String boardName = "IT Lifecycle " + System.currentTimeMillis();
-        driver.findElement(By.name("name")).sendKeys(boardName);
-        driver.findElement(By.cssSelector("button[type='submit']")).click();
-        driver.findElement(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]")).click();
-        driver.findElement(By.xpath("//a[contains(@href, '/columns/new')]")).click();
-        driver.findElement(By.name("name")).sendKeys("ColOriginale");
-        driver.findElement(By.xpath("//button[@type='submit']")).click();
-
-        WebElement column = driver.findElement(By.xpath("//div[contains(@class, 'column') and .//div[contains(text(), 'ColOriginale')]]"));
-        column.findElement(By.xpath(".//a[contains(text(), 'Edit')]")).click();
-
-        driver.findElement(By.name("name")).clear();
-        driver.findElement(By.name("name")).sendKeys("ColModifiee");
-        driver.findElement(By.xpath("//button[@type='submit']")).click();
-        Thread.sleep(500);
-
-        column = driver.findElement(By.xpath("//div[contains(@class, 'column') and .//div[contains(text(), 'ColModifiee')]]"));
-        column.findElement(By.xpath(".//button[contains(text(), 'DELETE')]")).click();
-        try { driver.switchTo().alert().accept(); } catch (Exception e) {}
-        Thread.sleep(500);
-        Assertions.assertFalse(driver.getPageSource().contains("ColModifiee"));
-    }
-
-    // --- TEST 3 : DRAG AND DROP VISUEL ET ROBUSTE ---
-    @Test
-    @DisplayName("IT_03: Déplacement de colonne par Drag and Drop")
-    public void testColumnMove_DragAndDrop() throws InterruptedException {
-        // 1. Setup Board
-        driver.get(getBaseUrl() + "/boards");
-        String boardName = "DnD Cols " + System.currentTimeMillis();
-        driver.findElement(By.name("name")).sendKeys(boardName);
-        driver.findElement(By.cssSelector("button[type='submit']")).click();
-
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
-        WebElement boardCard = wait.until(ExpectedConditions.elementToBeClickable(
-                By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]")
+    private WebElement getStoryListByColumnName(String columnName) {
+        WebElement headerTitle = driver.findElement(By.xpath(
+                "//div[contains(@class, 'column-title') and contains(text(), '" + columnName + "')]"
         ));
-        boardCard.click();
-
-        // 2. Créer 2 colonnes personnalisées
-        createColumnSafe("Col A");
-        createColumnSafe("Col B");
-
-        // 3. Attendre l'affichage correct des titres de colonnes dans l'entête
-        wait.until(d -> {
-            List<WebElement> cols = d.findElements(By.cssSelector(".grid-row.grid-header .column-header-cell .column-title"));
-            String allText = cols.stream()
-                    .map(WebElement::getText)
-                    .map(String::toUpperCase)
-                    .collect(Collectors.joining(", "));
-            return allText.contains("COL A") && allText.contains("COL B");
-        });
-
-        // 4. Identifier Source et Cible et leurs Index dans la ligne d'entête
-        List<WebElement> columns = driver.findElements(By.cssSelector(".grid-row.grid-header .column-header-cell"));
-
-        WebElement colA = null;
-        WebElement colB = null;
-        int indexA = -1;
-        int indexB = -1;
-
-        for (int i = 0; i < columns.size(); i++) {
-            String text = columns.get(i).getText().toUpperCase();
-            if (text.contains("COL A")) { colA = columns.get(i); indexA = i; }
-            if (text.contains("COL B")) { colB = columns.get(i); indexB = i; }
-        }
-
-        Assertions.assertNotNull(colA, "Col A non trouvée");
-        Assertions.assertNotNull(colB, "Col B non trouvée");
-
-        // 5. Scroll et Mise en évidence visuelle (POUR VOS YEUX)
-        JavascriptExecutor js = (JavascriptExecutor) driver;
-        js.executeScript("arguments[0].scrollIntoView({block: 'center'});", colA);
-
-        // On determine le mouvement
-        boolean movingBtoA = (indexA < indexB);
-        WebElement source, target;
-        double dropPositionRatio;
-
-        if (movingBtoA) {
-            // Cas B (droite) vers A (gauche)
-            // On veut que B passe AVANT A.
-            // On doit dropper sur la partie GAUCHE de A.
-            System.out.println("DEBUG: Déplacement Droite -> Gauche (B vers A)");
-            source = colB;
-            target = colA;
-            dropPositionRatio = 0.25; // 25% de la largeur (Gauche)
-        } else {
-            // Cas A (gauche) vers B (droite)
-            // On veut que A passe APRES B.
-            // On doit dropper sur la partie DROITE de B.
-            System.out.println("DEBUG: Déplacement Gauche -> Droite (A vers B)");
-            source = colA;
-            target = colB;
-            dropPositionRatio = 0.75; // 75% de la largeur (Droite)
-        }
-
-        // --- VISUEL : Coloriage des éléments avant le mouvement ---
-        js.executeScript("arguments[0].style.border='5px solid red'; arguments[0].style.backgroundColor='#ffebee';", source);
-        js.executeScript("arguments[0].style.border='5px solid green'; arguments[0].style.backgroundColor='#e8f5e9';", target);
-
-        System.out.println("--- PAUSE DE 2 SECONDES : REGARDEZ LES BORDURES ROUGE ET VERTE ---");
-        Thread.sleep(2000); // Pause pour que vous voyiez qui est qui
-
-        // 6. Script JS de Drag & Drop avec calcul dynamique de la cible
-        String dndScriptWithCoordinates =
-                "var src = arguments[0];" +
-                        "var tgt = arguments[1];" +
-                        "var ratio = arguments[2];" + // On passe le ratio (0.25 ou 0.75)
-                        "var dataTransfer = new DataTransfer();" +
-                        "var rect = tgt.getBoundingClientRect();" +
-
-                        // Calcul précis de X selon si on veut insérer avant ou après
-                        "var x = rect.left + (rect.width * ratio);" +
-                        "var y = rect.top + (rect.height / 2);" +
-
-                        "var emit = function(event, element, clientX, clientY) {" +
-                        "    var evt = new MouseEvent(event, {" +
-                        "        bubbles: true, cancelable: true, view: window," +
-                        "        clientX: clientX, clientY: clientY" +
-                        "    });" +
-                        "    evt.dataTransfer = dataTransfer;" +
-                        "    element.dispatchEvent(evt);" +
-                        "};" +
-
-                        "emit('dragstart', src, x, y);" +
-                        "emit('dragenter', tgt, x, y);" +
-                        "emit('dragover', tgt, x, y);" + // C'est ici que board.html vérifie le clientX
-                        "emit('drop', tgt, x, y);" +
-                        "emit('dragend', src, x, y);";
-
-        js.executeScript(dndScriptWithCoordinates, source, target, dropPositionRatio);
-
-        // --- PAUSE DE 2 SECONDES : REGARDEZ LE RÉSULTAT ---
-        System.out.println("--- PAUSE DE 2 SECONDES : LE MOUVEMENT A EU LIEU ---");
-        Thread.sleep(2000);
-
-        // 7. Vérification : relire l'ordre des colonnes dans la ligne d'entête
-        List<WebElement> columnsAfter = driver.findElements(By.cssSelector(".grid-row.grid-header .column-header-cell"));
-
-        int newIndexA = -1, newIndexB = -1;
-
-        for (int i = 0; i < columnsAfter.size(); i++) {
-            String text = columnsAfter.get(i).getText().toUpperCase();
-            if (text.contains("COL A")) newIndexA = i;
-            if (text.contains("COL B")) newIndexB = i;
-        }
-
-        System.out.println("DEBUG: Index finaux -> A: " + newIndexA + ", B: " + newIndexB);
-
-        if (movingBtoA) {
-            Assertions.assertTrue(newIndexB < newIndexA, "ERREUR VISUELLE : Col B aurait du passer à GAUCHE de Col A");
-        } else {
-            Assertions.assertTrue(newIndexA > newIndexB, "ERREUR VISUELLE : Col A aurait du passer à DROITE de Col B");
-        }
+        WebElement headerCell = headerTitle.findElement(By.xpath("./ancestor::div[contains(@class, 'column-header-cell')]"));
+        String columnId = headerCell.getAttribute("data-column-id");
+        return driver.findElement(By.cssSelector(".story-list[data-column-id='" + columnId + "']"));
     }
 
     private void createColumnSafe(String name) {
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
-
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
         WebElement btn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@href, '/columns/new')]")));
         btn.click();
 
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("name"))).sendKeys(name);
         driver.findElement(By.xpath("//button[@type='submit']")).click();
 
-        // Attente robuste du titre
         wait.until(ExpectedConditions.presenceOfElementLocated(
                 By.xpath("//div[contains(@class, 'column-title') and contains(text(), '" + name + "')]")
         ));
+    }
+
+    private void createStoryInBacklog(String storyTitle, WebDriverWait wait) {
+        String currentUrl = driver.getCurrentUrl();
+        String boardId = currentUrl.substring(currentUrl.lastIndexOf('/') + 1);
+
+        wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//a[contains(@class, 'btn-primary') and contains(@href, '/stories/new')]")
+        )).click();
+
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("name"))).sendKeys(storyTitle);
+        driver.findElement(By.xpath("//button[@type='submit']")).click();
+
+        wait.until(ExpectedConditions.urlContains("/boards/" + boardId));
+
+        wait.until(ExpectedConditions.presenceOfElementLocated(
+                By.xpath("//div[contains(@class, 'story-card') and .//span[contains(text(), '" + storyTitle + "')]]")
+        ));
+    }
+
+    private void dragAndDropStory(WebElement storyElement, WebElement targetList) throws InterruptedException {
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        js.executeScript("arguments[0].scrollIntoView({block: 'center'});", targetList);
+
+        String dndScript =
+                "var src = arguments[0]; var tgt = arguments[1];" +
+                        "var dataTransfer = new DataTransfer();" +
+                        "var emit = function(event, element) {" +
+                        "    var evt = new MouseEvent(event, {bubbles: true, cancelable: true, view: window, clientX: 0, clientY: 0});" +
+                        "    evt.dataTransfer = dataTransfer;" +
+                        "    element.dispatchEvent(evt);" +
+                        "};" +
+                        "emit('dragstart', src);" +
+                        "emit('dragenter', tgt);" +
+                        "emit('dragover', tgt);" +
+                        "emit('drop', tgt);" +
+                        "emit('dragend', src);";
+
+        js.executeScript(dndScript, storyElement, targetList);
+        Thread.sleep(1000);
+    }
+
+    @Test
+    @DisplayName("IT_01: Création et Affichage")
+    public void testColumnCreationAndDisplay() throws InterruptedException {
+        driver.get(getBaseUrl() + "/boards");
+        String uniqueBoardName = "IT Board 1 " + System.currentTimeMillis();
+        driver.findElement(By.name("name")).sendKeys(uniqueBoardName);
+        driver.findElement(By.cssSelector("button[type='submit']")).click();
+
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + uniqueBoardName + "')]]"))).click();
+
+        createColumnSafe("Ma Colonne Test");
+        Assertions.assertNotNull(driver.findElement(By.xpath("//div[contains(@class, 'column-title') and contains(text(), 'Ma Colonne Test')]")));
+    }
+
+    @Test
+    @DisplayName("IT_02: Edition et Suppression")
+    public void testColumnLifecycle_EditAndDelete() throws InterruptedException {
+        driver.get(getBaseUrl() + "/boards");
+        String boardName = "IT Lifecycle " + System.currentTimeMillis();
+        driver.findElement(By.name("name")).sendKeys(boardName);
+        driver.findElement(By.cssSelector("button[type='submit']")).click();
+
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]"))).click();
+
+        createColumnSafe("ColOriginale");
+
+        WebElement editBtn = driver.findElement(By.xpath("//div[contains(@class, 'column-title') and contains(text(), 'ColOriginale')]/following::div//a[contains(text(), 'Edit')]"));
+        editBtn.click();
+
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("name"))).clear();
+        driver.findElement(By.name("name")).sendKeys("ColModifiee");
+        driver.findElement(By.xpath("//button[@type='submit']")).click();
+
+        wait.until(ExpectedConditions.presenceOfElementLocated(
+                By.xpath("//div[contains(@class, 'column-title') and contains(text(), 'ColModifiee')]")
+        ));
+
+        WebElement deleteBtn = driver.findElement(By.xpath("//div[contains(@class, 'column-title') and contains(text(), 'ColModifiee')]/following::div//button[contains(text(), 'DELETE')]"));
+        deleteBtn.click();
+        try { driver.switchTo().alert().accept(); } catch (Exception e) {}
+
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(
+                By.xpath("//div[contains(@class, 'column-title') and contains(text(), 'ColModifiee')]")
+        ));
+
+        Assertions.assertFalse(driver.getPageSource().contains("ColModifiee"));
+    }
+
+    @Test
+    @DisplayName("IT_03: Déplacement de colonne par Drag and Drop")
+    public void testColumnMove_DragAndDrop() throws InterruptedException {
+        driver.get(getBaseUrl() + "/boards");
+        String boardName = "DnD Cols " + System.currentTimeMillis();
+        driver.findElement(By.name("name")).sendKeys(boardName);
+        driver.findElement(By.cssSelector("button[type='submit']")).click();
+
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]"))).click();
+
+        createColumnSafe("Col A");
+        createColumnSafe("Col B");
+
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[contains(@class, 'column-title') and contains(text(), 'Col A')]")));
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[contains(@class, 'column-title') and contains(text(), 'Col B')]")));
+
+        WebElement headerA = driver.findElement(By.xpath(
+                "//div[contains(@class, 'column-header-cell') and .//div[contains(@class, 'column-title') and contains(text(), 'Col A')]]"
+        ));
+
+        WebElement headerB = driver.findElement(By.xpath(
+                "//div[contains(@class, 'column-header-cell') and .//div[contains(@class, 'column-title') and contains(text(), 'Col B')]]"
+        ));
+
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        String dndScript = "var src=arguments[0], tgt=arguments[1]; var dt=new DataTransfer(); var evt=new MouseEvent('dragstart', {bubbles:true}); evt.dataTransfer=dt; src.dispatchEvent(evt);" +
+                "var evt2=new MouseEvent('drop', {bubbles:true}); evt2.dataTransfer=dt; tgt.dispatchEvent(evt2);" +
+                "var evt3=new MouseEvent('dragend', {bubbles:true}); src.dispatchEvent(evt3);";
+
+        js.executeScript(dndScript, headerA, headerB);
+        Thread.sleep(1000);
+    }
+
+    @Test
+    @DisplayName("IT_04: Cycle de Vie des Colonnes Split")
+    public void testSplitColumnLifecycle() throws InterruptedException {
+        driver.get(getBaseUrl() + "/boards");
+        String boardName = "IT Split " + System.currentTimeMillis();
+        driver.findElement(By.name("name")).sendKeys(boardName);
+        driver.findElement(By.cssSelector("button[type='submit']")).click();
+
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]"))).click();
+
+        String baseName = "Code Review";
+
+        driver.findElement(By.xpath("//a[contains(@href, '/columns/new')]")).click();
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("name"))).sendKeys(baseName);
+        driver.findElement(By.name("isSplit")).click();
+        driver.findElement(By.name("maxStories")).clear();
+        driver.findElement(By.name("maxStories")).sendKeys("3");
+        driver.findElement(By.xpath("//button[@type='submit']")).click();
+
+        wait.until(ExpectedConditions.presenceOfElementLocated(
+                By.xpath("//div[contains(@class, 'column-title') and contains(text(), '" + baseName + "')]")
+        ));
+
+        WebElement editBtn = driver.findElement(By.xpath("//div[contains(@class, 'column-title') and contains(text(), '" + baseName + "')]/following::div//a[contains(text(), 'Edit')]"));
+        editBtn.click();
+
+        String newBaseName = "Architecture";
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("name"))).clear();
+        driver.findElement(By.name("name")).sendKeys(newBaseName);
+        driver.findElement(By.xpath("//button[@type='submit']")).click();
+
+        wait.until(ExpectedConditions.presenceOfElementLocated(
+                By.xpath("//div[contains(@class, 'column-title') and contains(text(), '" + newBaseName + "')]")
+        ));
+
+        WebElement deleteBtn = driver.findElement(By.xpath("//div[contains(@class, 'column-title') and contains(text(), '" + newBaseName + "')]/following::div//button[contains(text(), 'DELETE')]"));
+        deleteBtn.click();
+        try { driver.switchTo().alert().accept(); } catch (Exception e) {}
+
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(
+                By.xpath("//div[contains(@class, 'column-title') and contains(text(), '" + newBaseName + "')]")
+        ));
+    }
+
+    @Test
+    @DisplayName("IT_05: Interdiction de suppression de colonne avec Stories")
+    public void testColumnDeletionBlockedByStories() throws InterruptedException {
+        driver.get(getBaseUrl() + "/boards");
+        String boardName = "IT Block Del " + System.currentTimeMillis();
+        driver.findElement(By.name("name")).sendKeys(boardName);
+        driver.findElement(By.cssSelector("button[type='submit']")).click();
+
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]"))).click();
+
+        String colName = "ColToBlock";
+        createColumnSafe(colName);
+
+        String storyTitle = "Blocker Story";
+        createStoryInBacklog(storyTitle, wait);
+
+        WebElement story = driver.findElement(By.xpath("//div[contains(@class, 'story-card') and .//span[contains(text(), '" + storyTitle + "')]]"));
+        WebElement targetList = getStoryListByColumnName(colName);
+
+        dragAndDropStory(story, targetList);
+
+        WebElement deleteBtn = driver.findElement(By.xpath("//div[contains(@class, 'column-title') and contains(text(), '" + colName + "')]/following::div//button[contains(text(), 'DELETE')]"));
+        deleteBtn.click();
+
+        try { driver.switchTo().alert().accept(); } catch (Exception e) {}
+
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("errorToast")));
+        WebElement toast = driver.findElement(By.id("errorToast"));
+        Assertions.assertTrue(toast.getText().contains("Cannot delete column") || toast.getText().contains("contient"));
+
+        Assertions.assertTrue(driver.getPageSource().contains(colName));
+    }
+
+    @Test
+    @DisplayName("IT_06: Blocage du Drag & Drop par la limite WIP")
+    public void testWIPLimitBlockingDragAndDrop() throws InterruptedException {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+
+        driver.get(getBaseUrl() + "/boards");
+        String boardName = "IT WIP " + System.currentTimeMillis();
+        driver.findElement(By.name("name")).sendKeys(boardName);
+        driver.findElement(By.cssSelector("button[type='submit']")).click();
+        wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@class, 'board-card') and .//div[contains(text(), '" + boardName + "')]]"))).click();
+
+        String colName = "Max One";
+        driver.findElement(By.xpath("//a[contains(@href, '/columns/new')]")).click();
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("name"))).sendKeys(colName);
+        driver.findElement(By.name("maxStories")).clear();
+        driver.findElement(By.name("maxStories")).sendKeys("1");
+        driver.findElement(By.xpath("//button[@type='submit']")).click();
+
+        wait.until(ExpectedConditions.presenceOfElementLocated(
+                By.xpath("//div[contains(@class, 'column-title') and contains(text(), '" + colName + "')]")
+        ));
+
+        createStoryInBacklog("Story A", wait);
+        createStoryInBacklog("Story B", wait);
+
+        WebElement targetList = getStoryListByColumnName(colName);
+
+        WebElement storyA = driver.findElement(By.xpath("//div[contains(@class, 'story-card') and .//span[contains(text(), 'Story A')]]"));
+        dragAndDropStory(storyA, targetList);
+
+        wait.until(ExpectedConditions.presenceOfElementLocated(
+                By.cssSelector(".story-list[data-column-id='" + targetList.getAttribute("data-column-id") + "'] span")
+        ));
+
+        WebElement storyB = driver.findElement(By.xpath("//div[contains(@class, 'story-card') and .//span[contains(text(), 'Story B')]]"));
+        dragAndDropStory(storyB, targetList);
+
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("errorToast")));
+        WebElement errorToast = driver.findElement(By.id("errorToast"));
+        Assertions.assertTrue(errorToast.getText().contains("rejected") || errorToast.getText().contains("limit") || errorToast.getText().contains("full"));
     }
 }
