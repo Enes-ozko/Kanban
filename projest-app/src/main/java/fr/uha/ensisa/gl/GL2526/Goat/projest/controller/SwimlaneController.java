@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.view.RedirectView;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Swimlane;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
@@ -116,14 +117,29 @@ public class SwimlaneController {
     }
 
     @PostMapping("/{swimlaneId}/delete")
-    public RedirectView deleteSwimlane(
+    public String deleteSwimlane(
             @PathVariable("boardId") long boardId,
-            @PathVariable("swimlaneId") long swimlaneId) {
+            @PathVariable("swimlaneId") long swimlaneId,
+            RedirectAttributes redirectAttributes) {
 
         Swimlane swimlaneToDelete = repoFactory.getSwimlaneRepo().find(swimlaneId);
 
         if (swimlaneToDelete == null || swimlaneToDelete.getBoardId() != boardId) {
-            return new RedirectView("/boards/" + boardId);
+            return "redirect:/boards/" + boardId;
+        }
+
+        long storyCount = repoFactory.getStoryRepo()
+                .findByBoard(boardId)
+                .stream()
+                .filter(story -> story.getSwimlaneId() == swimlaneId)
+                .count();
+
+        if (storyCount > 0) {
+            redirectAttributes.addFlashAttribute(
+                    "error_message",
+                    "Cannot delete swimlane '" + swimlaneToDelete.getName() + "'. It contains " + storyCount + " stories."
+            );
+            return "redirect:/boards/" + boardId;
         }
 
         int deletedPosition = swimlaneToDelete.getPosition();
@@ -137,7 +153,7 @@ public class SwimlaneController {
                     repoFactory.getSwimlaneRepo().persist(s);
                 });
 
-        return new RedirectView("/boards/" + boardId);
+        return "redirect:/boards/" + boardId;
     }
 
     @PostMapping("/{swimlaneId}/edit")

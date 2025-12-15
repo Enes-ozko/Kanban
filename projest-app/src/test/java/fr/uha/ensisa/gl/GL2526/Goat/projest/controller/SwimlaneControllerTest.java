@@ -1,7 +1,9 @@
 package fr.uha.ensisa.gl.GL2526.Goat.projest.controller;
 
 import fr.uha.ensisa.gl.GL2526.Goat.projest.Swimlane;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.Story;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.RepoFactory;
+import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.StoryRepo;
 import fr.uha.ensisa.gl.GL2526.Goat.projest.repo.SwimlaneRepo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,6 +35,7 @@ public class SwimlaneControllerTest {
     private RepoFactory repoFactory;
 
     private SwimlaneRepo swimlaneRepo;
+    private StoryRepo storyRepo;
 
     private static final long BOARD_ID = 1L;
 
@@ -40,6 +43,10 @@ public class SwimlaneControllerTest {
     void setUp() {
         swimlaneRepo = mock(SwimlaneRepo.class);
         when(repoFactory.getSwimlaneRepo()).thenReturn(swimlaneRepo);
+
+        storyRepo = mock(StoryRepo.class);
+        when(repoFactory.getStoryRepo()).thenReturn(storyRepo);
+        when(storyRepo.findByBoard(BOARD_ID)).thenReturn(Collections.emptyList());
     }
 
     @Test
@@ -158,6 +165,22 @@ public class SwimlaneControllerTest {
 
         verify(swimlaneRepo).remove(1L);
         verify(swimlaneRepo, atLeastOnce()).persist(lane2);
+    }
+
+    @Test
+    @DisplayName("POST Delete: blocked when lane contains stories")
+    void delete_BlockedWhenLaneHasStories() throws Exception {
+        Swimlane lane1 = new Swimlane(BOARD_ID, "L1", 1); lane1.setId(1L);
+        when(swimlaneRepo.find(1L)).thenReturn(lane1);
+
+        Story story = new Story(BOARD_ID, "S1", 123L, 0);
+        story.setSwimlaneId(1L);
+        when(storyRepo.findByBoard(BOARD_ID)).thenReturn(Collections.singletonList(story));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/swimlanes/1/delete"))
+                .andExpect(status().is3xxRedirection());
+
+        verify(swimlaneRepo, never()).remove(anyLong());
     }
 
     @Test
