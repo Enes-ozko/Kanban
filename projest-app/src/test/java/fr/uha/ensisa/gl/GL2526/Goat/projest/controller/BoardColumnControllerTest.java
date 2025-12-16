@@ -297,6 +297,193 @@ public class BoardColumnControllerTest {
         ModelAndView mav = sut.showEditForm(TEST_BOARD_ID, 999L);
         assertEquals("redirect:/boards/" + TEST_BOARD_ID, mav.getViewName());
     }
+    // -------------------------------------------------------------------
+    // NOUVEAUX TESTS POUR 100% COVERAGE (SPLIT GROUPS & DEFAULT COLUMNS)
+    // -------------------------------------------------------------------
+
+    @Test
+    @DisplayName("UT_Delete_Default: Impossible de supprimer BACKLOG ou DONE")
+    void deleteColumn_should_prevent_deletion_of_default_columns() {
+        BoardColumn backlog = new BoardColumn(TEST_BOARD_ID, "BACKLOG", 1, 0);
+        backlog.setId(100L);
+
+        when(mockColumnRepo.find(100L)).thenReturn(backlog);
+        RedirectAttributes ra = new RedirectAttributesModelMap();
+
+        String view = sut.deleteColumn(TEST_BOARD_ID, 100L, ra);
+
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, view);
+        assertEquals("Cannot delete the default column 'BACKLOG'.", ra.getFlashAttributes().get("error_message"));
+        verify(mockColumnRepo, never()).remove(anyLong());
+    }
+
+    @Test
+    @DisplayName("UT_Edit_Default: Impossible de changer le WIP de BACKLOG ou DONE (force à 0)")
+    void editColumn_should_force_wip_to_zero_for_default_columns() {
+        BoardColumn doneCol = new BoardColumn(TEST_BOARD_ID, "DONE", 3, 0);
+        doneCol.setId(200L);
+
+        when(mockColumnRepo.find(200L)).thenReturn(doneCol);
+
+        // On essaie de mettre un WIP de 5
+        sut.editColumn(TEST_BOARD_ID, 200L, "DONE", 5);
+
+        ArgumentCaptor<BoardColumn> captor = ArgumentCaptor.forClass(BoardColumn.class);
+        verify(mockColumnRepo).persist(captor.capture());
+
+        assertEquals(0, captor.getValue().getMaxStories(), "Le WIP doit rester à 0 pour les colonnes par défaut");
+    }
+
+    @Test
+    @DisplayName("UT_ShowEdit_SplitGroup: Doit rediriger vers 'column-group-edit' si c'est un groupe splité")
+    void showEditForm_should_detect_split_group_and_return_group_view() {
+        BoardColumn doing = new BoardColumn(TEST_BOARD_ID, "Dev - DOING", 2, 2);
+        doing.setId(10L);
+        BoardColumn done = new BoardColumn(TEST_BOARD_ID, "Dev - DONE", 3, 2);
+        done.setId(11L);
+
+        when(mockColumnRepo.find(10L)).thenReturn(doing);
+        // Le controller cherche la pair via findByBoardId pour confirmer le groupe
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(col1, doing, done));
+
+        ModelAndView mav = sut.showEditForm(TEST_BOARD_ID, 10L);
+
+        assertEquals("column-group-edit", mav.getViewName());
+        assertEquals("Dev", mav.getModel().get("columnName"));
+        assertEquals(10L, mav.getModel().get("columnId"));
+    }
+
+    @Test
+    @DisplayName("UT_EditSplitGroup_Success: Doit renommer et mettre à jour le WIP des DEUX colonnes")
+    void editSplitGroup_should_update_both_doing_and_done_columns() {
+        BoardColumn doing = new BoardColumn(TEST_BOARD_ID, "Old - DOING", 2, 2);
+        doing.setId(20L);
+        BoardColumn done = new BoardColumn(TEST_BOARD_ID, "Old - DONE", 3, 2);
+        done.setId(21L);
+
+        when(mockColumnRepo.find(20L)).thenReturn(doing);
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(doing, done));
+
+        String view = sut.editSplitGroup(TEST_BOARD_ID, 20L, "NewName", 5);
+
+        assertEquals("redirect:/boards/" + TEST_BOARD_ID, view);
+
+        // Vérification DOING
+        verify(mockColumnRepo).persist(doing);
+        assertEquals("NewName - DOING", doing.getName());
+        assertEquals(5, doing.getMaxStories());
+
+        // Vérification DONE
+        verify(mockColumnRepo).persist(done);
+        assertEquals("NewName - DONE", done.getName());
+        assertEquals(5, done.getMaxStories());
+    }
+
+    @Test
+    @DisplayName("UT_EditSplitGroup_Failures: Validation et cohérence")
+    void editSplitGroup_failures() {
+        // Cas 1: Pas une colonne DOING
+        BoardColumn notDoing = new BoardColumn(TEST_BOARD_ID, "Simple", 1, 0);
+        when(mockColumnRepo.find(99L)).thenReturn(notDoing);
+        sut.editSplitGroup(TEST_BOARD_ID, 99L, "Name", 0);
+        verify(mockColumnRepo, never()).persist(notDoing);
+
+        // Cas 2: Nom vide
+        BoardColumn doing = new BoardColumn(TEST_BOARD_ID, "X - DOING", 2, 0);
+        when(mockColumnRepo.find(88L)).thenReturn(doing);
+        sut.editSplitGroup(TEST_BOARD_ID, 88L, "  ", 0);
+        verify(mockColumnRepo, never()).persist(doing);
+
+        // Cas 3: Colonne DONE manquante (Incohérence)
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Collections.singletonList(doing));
+        sut.editSplitGroup(TEST_BOARD_ID, 88L, "Valid", 0);
+        verify(mockColumnRepo, never()).persist(any());
+    }
+
+    @Test
+    @DisplayName("UT_DeleteSplitGroup_Success: Supprime les 2 colonnes et décale les suivantes de -2")
+    void deleteSplitGroup_success() {
+        BoardColumn doing = new BoardColumn(TEST_BOARD_ID, "Dev - DOING", 2, 0);
+        doing.setId(30L);
+        BoardColumn done = new BoardColumn(TEST_BOARD_ID, "Dev - DONE", 3, 0);
+        done.setId(31L);
+        BoardColumn after = new BoardColumn(TEST_BOARD_ID, "After", 4, 0);
+        after.setId(32L);
+
+        when(mockColumnRepo.find(30L)).thenReturn(doing);
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(doing, done, after));
+        when(mockStoryRepo.countByColumnId(anyLong())).thenReturn(0L);
+
+        RedirectAttributes ra = new RedirectAttributesModelMap();
+        sut.deleteSplitGroup(TEST_BOARD_ID, 30L, ra);
+
+        verify(mockColumnRepo).remove(30L); // Doing
+        verify(mockColumnRepo).remove(31L); // Done
+
+        // Vérifie le décalage de la colonne suivante (4 -> 2)
+        assertEquals(2, after.getPosition());
+        verify(mockColumnRepo).persist(after);
+    }
+
+    @Test
+    @DisplayName("UT_DeleteSplitGroup_Blocked: Bloqué si stories présentes dans DOING ou DONE")
+    void deleteSplitGroup_blocked_by_stories() {
+        BoardColumn doing = new BoardColumn(TEST_BOARD_ID, "Dev - DOING", 2, 0);
+        doing.setId(40L);
+        BoardColumn done = new BoardColumn(TEST_BOARD_ID, "Dev - DONE", 3, 0);
+        done.setId(41L);
+
+        when(mockColumnRepo.find(40L)).thenReturn(doing);
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Arrays.asList(doing, done));
+
+        // Cas: Story dans DONE
+        when(mockStoryRepo.countByColumnId(40L)).thenReturn(0L);
+        when(mockStoryRepo.countByColumnId(41L)).thenReturn(1L);
+
+        RedirectAttributes ra = new RedirectAttributesModelMap();
+        sut.deleteSplitGroup(TEST_BOARD_ID, 40L, ra);
+
+        verify(mockColumnRepo, never()).remove(anyLong());
+        assertEquals("Cannot delete split group 'Dev'. It contains stories.", ra.getFlashAttributes().get("error_message"));
+    }
+
+    @Test
+    @DisplayName("UT_DeleteSplitGroup_Inconsistent: Redirige si colonne DONE introuvable")
+    void deleteSplitGroup_inconsistent() {
+        BoardColumn doing = new BoardColumn(TEST_BOARD_ID, "Lonely - DOING", 2, 0);
+        doing.setId(50L);
+
+        when(mockColumnRepo.find(50L)).thenReturn(doing);
+        // Liste retournée ne contient PAS la colonne DONE correspondante
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Collections.singletonList(doing));
+
+        RedirectAttributes ra = new RedirectAttributesModelMap();
+        sut.deleteSplitGroup(TEST_BOARD_ID, 50L, ra);
+
+        verify(mockColumnRepo, never()).remove(anyLong());
+        assertEquals("Inconsistent split column group structure. Cannot delete.", ra.getFlashAttributes().get("error_message"));
+    }
+
+    @Test
+    @DisplayName("UT_Create_Split_NoDone: Création splitée sans colonne Done (Branche else du create)")
+    void create_split_without_existing_done_column() {
+        // Setup: Board vide ou sans colonne "Done"
+        when(mockColumnRepo.findByBoardId(TEST_BOARD_ID)).thenReturn(Collections.emptyList());
+
+        sut.create(TEST_BOARD_ID, "NewSplit", 5, true);
+
+        ArgumentCaptor<BoardColumn> captor = ArgumentCaptor.forClass(BoardColumn.class);
+        verify(mockColumnRepo, times(2)).persist(captor.capture());
+
+        List<BoardColumn> created = captor.getAllValues();
+        assertEquals(2, created.size());
+
+        // Vérification des positions si "Done" n'existe pas (lastColumn est null -> pos 1)
+        // Doing -> 1
+        assertEquals(1, created.get(0).getPosition());
+        // Done -> 2
+        assertEquals(2, created.get(1).getPosition());
+    }
 
     @Test
     @DisplayName("UT_ShowEdit_WrongBoard: Show Edit Form mauvais board redirige")

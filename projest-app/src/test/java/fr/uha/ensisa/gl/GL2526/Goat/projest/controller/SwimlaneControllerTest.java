@@ -58,6 +58,127 @@ public class SwimlaneControllerTest {
 
         verify(swimlaneRepo, atLeastOnce()).persist(any(Swimlane.class));
     }
+    @Test
+    @DisplayName("POST Create: Insert before last swimlane (Cover 'if lastSwimlane != null' branch)")
+    void create_WithExistingSwimlanes() throws Exception {
+        // Setup: Une swimlane existe déjà en position 1
+        Swimlane existing = new Swimlane(BOARD_ID, "Existing", 1);
+        existing.setId(10L);
+        when(swimlaneRepo.findByBoardId(BOARD_ID)).thenReturn(Collections.singletonList(existing));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/swimlanes")
+                        .param("name", "New Inserted"))
+                .andExpect(status().is3xxRedirection());
+
+        // La logique actuelle du contrôleur est :
+        // 1. Prend la position de la dernière swimlane (1) -> nouvelle position
+        // 2. Incrémente la position de l'ancienne dernière (1 -> 2)
+        // 3. Persiste l'ancienne
+        verify(swimlaneRepo).persist(existing);
+        assert(existing.getPosition() == 2);
+
+        // 4. Persiste la nouvelle à la position récupérée (1)
+        verify(swimlaneRepo).persist(argThat(s -> s.getName().equals("New Inserted") && s.getPosition() == 1));
+    }
+
+    @Test
+    @DisplayName("POST Move: Move lane down (Cover 'else' branch in move logic)")
+    void move_ReorderDown() throws Exception {
+        // Cas : Déplacer L1 (pos 1) vers la position 3
+        // Résultat attendu : L2(2->1), L3(3->2), L1(1->3)
+        Swimlane lane1 = new Swimlane(BOARD_ID, "L1", 1); lane1.setId(1L);
+        Swimlane lane2 = new Swimlane(BOARD_ID, "L2", 2); lane2.setId(2L);
+        Swimlane lane3 = new Swimlane(BOARD_ID, "L3", 3); lane3.setId(3L);
+
+        when(swimlaneRepo.find(1L)).thenReturn(lane1);
+        when(swimlaneRepo.findByBoardId(BOARD_ID)).thenReturn(Arrays.asList(lane1, lane2, lane3));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/swimlanes/1/move")
+                        .param("newPosition", "3"))
+                .andExpect(status().is3xxRedirection());
+
+        // Vérifie que les swimlanes intermédiaires ont été décalées vers le HAUT (-1)
+        // L2 était 2, doit passer à 1
+        verify(swimlaneRepo).persist(argThat(s -> s.getId() == 2L && s.getPosition() == 1));
+        // L3 était 3, doit passer à 2
+        verify(swimlaneRepo).persist(argThat(s -> s.getId() == 3L && s.getPosition() == 2));
+        // L1 passe à 3
+        verify(swimlaneRepo).persist(argThat(s -> s.getId() == 1L && s.getPosition() == 3));
+    }
+
+    @Test
+    @DisplayName("POST Move: Fail when swimlane not found")
+    void move_NotFound() throws Exception {
+        when(swimlaneRepo.find(999L)).thenReturn(null);
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/swimlanes/999/move")
+                        .param("newPosition", "2"))
+                .andExpect(status().is3xxRedirection());
+
+        verify(swimlaneRepo, never()).persist(any());
+    }
+
+    @Test
+    @DisplayName("POST Move: Fail when Board ID mismatch")
+    void move_BoardMismatch() throws Exception {
+        Swimlane otherBoardLane = new Swimlane(999L, "Other", 1);
+        otherBoardLane.setId(1L);
+        when(swimlaneRepo.find(1L)).thenReturn(otherBoardLane);
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/swimlanes/1/move")
+                        .param("newPosition", "2"))
+                .andExpect(status().is3xxRedirection()); // Redirige vers /boards/1
+
+        verify(swimlaneRepo, never()).persist(any());
+    }
+
+    @Test
+    @DisplayName("GET Edit Form: Fail when Board ID mismatch")
+    void showEditForm_BoardMismatch() throws Exception {
+        Swimlane otherBoardLane = new Swimlane(999L, "Other", 1);
+        otherBoardLane.setId(1L);
+        when(swimlaneRepo.find(1L)).thenReturn(otherBoardLane);
+
+        mockMvc.perform(get("/boards/" + BOARD_ID + "/swimlanes/edit/1"))
+                .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    @DisplayName("POST Edit: Fail when swimlane not found (POST specific check)")
+    void edit_NotFound() throws Exception {
+        when(swimlaneRepo.find(999L)).thenReturn(null);
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/swimlanes/999/edit")
+                        .param("name", "New Name"))
+                .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    @DisplayName("POST Edit: Fail when Board ID mismatch")
+    void edit_BoardMismatch() throws Exception {
+        Swimlane otherBoardLane = new Swimlane(999L, "Other", 1);
+        otherBoardLane.setId(1L);
+        when(swimlaneRepo.find(1L)).thenReturn(otherBoardLane);
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/swimlanes/1/edit")
+                        .param("name", "New Name"))
+                .andExpect(status().is3xxRedirection());
+
+        verify(swimlaneRepo, never()).persist(any());
+    }
+
+    @Test
+    @DisplayName("POST Delete: Fail when Board ID mismatch")
+    void delete_BoardMismatch() throws Exception {
+        Swimlane otherBoardLane = new Swimlane(999L, "Other", 1);
+        otherBoardLane.setId(1L);
+        when(swimlaneRepo.find(1L)).thenReturn(otherBoardLane);
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/swimlanes/1/delete"))
+                .andExpect(status().is3xxRedirection());
+
+        verify(swimlaneRepo, never()).remove(anyLong());
+    }
 
     @Test
     @DisplayName("POST Create: blank name redirects without persisting")
