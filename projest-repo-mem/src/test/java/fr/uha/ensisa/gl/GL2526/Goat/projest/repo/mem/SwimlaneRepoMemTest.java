@@ -33,7 +33,30 @@ public class SwimlaneRepoMemTest {
         assertNotEquals(0, newSwimlane.getId(), "L'ID doit etre incrémenté.");
         assertNotNull(sut.find(newSwimlane.getId()), "La swimlane doit etre trouvable par son ID.");
     }
+    @Test
+    @DisplayName("findByBoardId doit trier par position et filtrer par boardId")
+    void findByBoardId_should_sort_and_filter() {
+        long targetBoardId = 100L;
+        long otherBoardId = 200L;
 
+        // Swimlane sur le bon board, position 2 (doit être 2ème)
+        Swimlane s1 = new Swimlane(targetBoardId, "Second", 2);
+        sut.persist(s1);
+
+        // Swimlane sur le bon board, position 1 (doit être 1ère)
+        Swimlane s2 = new Swimlane(targetBoardId, "First", 1);
+        sut.persist(s2);
+
+        // Swimlane sur un autre board (ne doit pas apparaître)
+        Swimlane s3 = new Swimlane(otherBoardId, "Other", 1);
+        sut.persist(s3);
+
+        List<Swimlane> results = (List<Swimlane>) sut.findByBoardId(targetBoardId);
+
+        assertEquals(2, results.size(), "Doit retourner seulement les 2 swimlanes du board cible");
+        assertEquals(s2.getId(), results.get(0).getId(), "La swimlane avec position 1 doit être première");
+        assertEquals(s1.getId(), results.get(1).getId(), "La swimlane avec position 2 doit être deuxième");
+    }
     @Test
     @DisplayName("remove doit supprimer la swimlane")
     void remove_should_delete_column(){

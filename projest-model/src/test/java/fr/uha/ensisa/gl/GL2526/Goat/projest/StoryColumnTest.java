@@ -23,6 +23,22 @@ public class StoryColumnTest {
         assertSame(StoryColumn.BACKLOG, StoryColumn.fromId(0));
         assertSame(StoryColumn.DONE, StoryColumn.fromId(1));
     }
+    @Test
+    void testFromIdNegative() {
+        // Couvre la branche "id < 0" dans la méthode fromId
+        long invalidId = -1;
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> {
+            StoryColumn.fromId(invalidId);
+        });
+        assertEquals("Invalid column id: " + invalidId, ex.getMessage());
+    }
+
+    @Test
+    void testValueOf() {
+        // Couvre la méthode valueOf() générée par l'enum
+        assertEquals(StoryColumn.BACKLOG, StoryColumn.valueOf("BACKLOG"));
+        assertEquals(StoryColumn.DONE, StoryColumn.valueOf("DONE"));
+    }
 
     @Test
     void testFromIdInvalid() {

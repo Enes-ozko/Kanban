@@ -85,6 +85,23 @@ class StoryTest {
 
         assertEquals(BACKLOG_ID, story.getColumnId());
     }
+    @Test
+    void testSwimlaneAccessors() {
+        // Couvre getSwimlaneId et setSwimlaneId qui n'étaient pas testés
+        Story story = new Story();
+        assertEquals(0L, story.getSwimlaneId()); // Vérifie la valeur par défaut (long)
+
+        story.setSwimlaneId(42L);
+        assertEquals(42L, story.getSwimlaneId());
+    }
+
+    @Test
+    void testSetNameAndGetNameExplicitly() {
+        // Couvre explicitement setName et getName (getTitle testait déjà la valeur, mais ceci assure le getter direct)
+        Story story = new Story();
+        story.setName("New Name");
+        assertEquals("New Name", story.getName());
+    }
 
     @Test
     void testSetColumnNullDefaultsToBacklog() {

@@ -160,6 +160,74 @@ public class BoardControllerTest {
 
         // Ce test couvre la lambda de fusion dans Collectors.toMap : (a, b) -> a
     }
+    @Test
+    @DisplayName("View: Doit créer une Swimlane par défaut si aucune n'existe")
+    void viewBoard_NoSwimlanes_ShouldCreateDefault() throws Exception {
+        long boardId = 1L;
+        when(boardRepo.find(boardId)).thenReturn(new Board("Empty Board"));
+        when(columnRepo.findByBoardId(boardId)).thenReturn(List.of(new BoardColumn(boardId, "Col", 1, 0)));
+
+        // Le contrôleur appelle findByBoardId deux fois si la liste est vide :
+        // 1. Première vérification -> vide
+        // 2. Après création de la default lane -> retourne la liste avec l'élément
+        Swimlane defaultLane = new Swimlane(boardId, "Default", 1);
+        when(swimlaneRepo.findByBoardId(boardId))
+                .thenReturn(Collections.emptyList()) // Premier appel
+                .thenReturn(List.of(defaultLane));   // Second appel
+
+        mockMvc.perform(get("/boards/1"))
+                .andExpect(status().isOk());
+
+        // Vérifie que la persistence a bien été appelée pour créer la swimlane
+        verify(swimlaneRepo).persist(any(Swimlane.class));
+    }
+
+    @Test
+    @DisplayName("View: Couverture complète des filtres de Stories et conditions de Swimlane")
+    void viewBoard_StoryLogicCoverage() throws Exception {
+        long boardId = 1L;
+        long colId = 10L;
+        long swimlaneId = 50L;
+
+        // Setup Board & Column
+        Board board = new Board("B");
+        board.setId(boardId);
+        when(boardRepo.find(boardId)).thenReturn(board);
+
+        BoardColumn col = new BoardColumn(boardId, "Col", 1, 0);
+        col.setId(colId);
+        when(columnRepo.findByBoardId(boardId)).thenReturn(List.of(col));
+
+        // Setup Swimlane
+        Swimlane sl = new Swimlane(boardId, "Main", 1);
+        sl.setId(swimlaneId);
+        when(swimlaneRepo.findByBoardId(boardId)).thenReturn(List.of(sl));
+
+        // --- Préparation des Stories pour couvrir les branches manquantes ---
+
+        // Cas 1 : Story avec Swimlane déjà définie (swimlaneId != 0).
+        // Couvre le 'else' de 'if (story.getSwimlaneId() == 0)'
+        Story s1 = new Story(boardId, "Assigned Story", colId);
+        s1.setSwimlaneId(swimlaneId);
+
+        // Cas 2 : Story dans la bonne Swimlane mais mauvaise Colonne.
+        // Couvre la deuxième partie du filtre (True && False)
+        Story s2 = new Story(boardId, "Wrong Col", 999L);
+        s2.setSwimlaneId(swimlaneId);
+
+        // Cas 3 : Story dans une mauvaise Swimlane.
+        // Couvre la première partie du filtre (False && ...)
+        Story s3 = new Story(boardId, "Wrong Lane", colId);
+        s3.setSwimlaneId(888L);
+
+        when(storyRepo.findByBoard(boardId)).thenReturn(List.of(s1, s2, s3));
+
+        mockMvc.perform(get("/boards/1"))
+                .andExpect(status().isOk());
+
+        // Vérification : S1 ne doit PAS être persistée car elle avait déjà un ID de swimlane
+        verify(storyRepo, never()).persist(s1);
+    }
 
     @Test
     void viewBoard_NotFound() throws Exception {
