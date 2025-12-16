@@ -62,7 +62,7 @@ public class StoryControllerTest {
         when(swimlaneRepo.findByBoardId(BOARD_ID)).thenReturn(Collections.emptyList());
     }
 
-    // --- TESTS BASIQUES (AFFICHAGE) ---
+    // --- TESTS BASIQUES ---
 
     @Test
     @DisplayName("GET New : Affichage succès")
@@ -145,7 +145,6 @@ public class StoryControllerTest {
         backlogCol.setId(backlogColumnId);
 
         when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(backlogCol));
-        // Mock findAll pour retourner 1 story existante, ce qui sature la limite (1/1)
         when(storyRepo.findAll()).thenReturn(List.of(new Story(BOARD_ID, "Exist", backlogColumnId)));
 
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
@@ -158,29 +157,24 @@ public class StoryControllerTest {
     }
 
     @Test
-    @DisplayName("POST Create : Décale les stories existantes (Test du lambda forEach)")
+    @DisplayName("POST Create : Décale les stories existantes")
     void create_ShiftExistingStories() throws Exception {
         long backlogId = 10L;
         BoardColumn backlog = new BoardColumn(BOARD_ID, "BACKLOG", 1, 0);
         backlog.setId(backlogId);
-
-        // Story existante au Backlog (position 0)
         Story existingStory = new Story(BOARD_ID, "Old", backlogId, 0);
         existingStory.setId(50L);
 
         when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(backlog));
-        // IMPORTANT: findAll retourne la story existante pour déclencher le lambda
         when(storyRepo.findAll()).thenReturn(List.of(existingStory));
 
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
                         .param("name", "New One"))
                 .andExpect(status().is3xxRedirection());
 
-        // Vérifie que l'ancienne story a été décalée (0 -> 1)
         verify(storyRepo).persist(existingStory);
         assertEquals(1, existingStory.getPosition());
 
-        // Vérifie que la nouvelle story est bien créée
         ArgumentCaptor<Story> captor = ArgumentCaptor.forClass(Story.class);
         verify(storyRepo, times(2)).persist(captor.capture());
     }
@@ -188,7 +182,6 @@ public class StoryControllerTest {
     @Test
     @DisplayName("POST Create : Init colonnes par défaut si aucune colonne")
     void create_NoColumns_ShouldCreateDefaults() throws Exception {
-        // Premier appel retourne vide, le second retourne la liste créée
         when(columnRepo.findByBoardId(BOARD_ID))
                 .thenReturn(Collections.emptyList())
                 .thenReturn(List.of(new BoardColumn(BOARD_ID, "BACKLOG", 1, 0)));
@@ -214,6 +207,66 @@ public class StoryControllerTest {
         assertEquals("Une description", argument.getValue().getDescription());
     }
 
+    @Test
+    @DisplayName("POST Create : WIP Limit non atteinte (Success)")
+    void create_WipLimit_NotReached() throws Exception {
+        long backlogId = 10L;
+        BoardColumn backlogCol = new BoardColumn(BOARD_ID, "BACKLOG", 1, 5);
+        backlogCol.setId(backlogId);
+
+        when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(backlogCol));
+        when(storyRepo.findAll()).thenReturn(Collections.emptyList());
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
+                        .param("name", "Ok Story"))
+                .andExpect(status().is3xxRedirection());
+
+        verify(storyRepo).persist(any(Story.class));
+    }
+
+    @Test
+    @DisplayName("POST Create : Utilise Swimlane existante si présente")
+    void create_ExistingSwimlane_UsesIt() throws Exception {
+        Swimlane existingLane = new Swimlane(BOARD_ID, "Existing", 1);
+        existingLane.setId(99L);
+        when(swimlaneRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(existingLane));
+        when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(new BoardColumn(BOARD_ID, "BACKLOG", 1, 0)));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
+                        .param("name", "Swimlane Test"))
+                .andExpect(status().is3xxRedirection());
+
+        ArgumentCaptor<Story> captor = ArgumentCaptor.forClass(Story.class);
+        verify(storyRepo).persist(captor.capture());
+        assertEquals(99L, captor.getValue().getSwimlaneId());
+        verify(swimlaneRepo, never()).persist(any(Swimlane.class));
+    }
+
+    @Test
+    @DisplayName("POST Create: Force creation of StoryColumn.values()")
+    void create_NoColumns_IteratesEnum() throws Exception {
+        when(columnRepo.findByBoardId(BOARD_ID))
+                .thenReturn(Collections.emptyList())
+                .thenReturn(List.of(new BoardColumn(BOARD_ID, "BACKLOG", 1, 0)));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
+                .param("name", "Init Story"));
+
+        verify(columnRepo, atLeastOnce()).persist(any(BoardColumn.class));
+    }
+
+    @Test
+    @DisplayName("POST Create: Force creation of BACKLOG specifically if missing")
+    void create_MissingBacklogOnly_CreatesBacklog() throws Exception {
+        BoardColumn doneCol = new BoardColumn(BOARD_ID, "Done", 2, 0);
+        when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(doneCol));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
+                .param("name", "Rescue Story"));
+
+        verify(columnRepo).persist(argThat(col -> col.getName().equals("BACKLOG")));
+    }
+
     // --- TESTS UPDATE ---
 
     @Test
@@ -228,39 +281,6 @@ public class StoryControllerTest {
                 .andExpect(status().is3xxRedirection());
         verify(storyRepo).persist(s);
     }
-    // ---------------------------------------------------------
-    // TESTS ADDITIONNELS POUR 100% COVERAGE (SPLIT COLUMNS & EDGE CASES)
-    // ---------------------------------------------------------
-
-    @Test
-    @DisplayName("POST Create: Force creation of StoryColumn.values() when no columns exist")
-    void create_NoColumns_IteratesEnum() throws Exception {
-        // Setup : findByBoardId retourne vide initialement
-        when(columnRepo.findByBoardId(BOARD_ID))
-                .thenReturn(Collections.emptyList()) // 1er appel (check empty)
-                .thenReturn(List.of(new BoardColumn(BOARD_ID, "BACKLOG", 1, 0))); // 2eme appel (reload)
-
-        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
-                .param("name", "Init Story"));
-
-        // Vérifie qu'on a bien appelé persist pour chaque valeur de l'enum StoryColumn (Backlog + Done = 2)
-        // Note: Le code de prod appelle persist dans une boucle foreach sur l'enum
-        verify(columnRepo, atLeastOnce()).persist(any(BoardColumn.class));
-    }
-
-    @Test
-    @DisplayName("POST Create: Force creation of BACKLOG specifically if missing")
-    void create_MissingBacklogOnly_CreatesBacklog() throws Exception {
-        // Setup : Il existe des colonnes, mais PAS "BACKLOG"
-        BoardColumn doneCol = new BoardColumn(BOARD_ID, "Done", 2, 0);
-        when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(doneCol));
-
-        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories")
-                .param("name", "Rescue Story"));
-
-        // Vérifie que le fallback "if (backlogColumn == null)" est déclenché
-        verify(columnRepo).persist(argThat(col -> col.getName().equals("BACKLOG")));
-    }
 
     @Test
     @DisplayName("POST Edit: Update into Split Column (DOING/DONE) triggers combined WIP check")
@@ -269,21 +289,18 @@ public class StoryControllerTest {
         long doneId = 51L;
         String baseName = "Dev";
 
-        BoardColumn colDoing = new BoardColumn(BOARD_ID, baseName + " - DOING", 2, 2); // Max 2
+        BoardColumn colDoing = new BoardColumn(BOARD_ID, baseName + " - DOING", 2, 2);
         colDoing.setId(doingId);
         BoardColumn colDone = new BoardColumn(BOARD_ID, baseName + " - DONE", 3, 0);
         colDone.setId(doneId);
 
-        // Story qu'on veut déplacer
         Story currentStory = new Story(BOARD_ID, "My Story", 999L);
         currentStory.setId(10L);
 
-        // Setup du Repo : Il faut retourner la liste complète pour que le controller trouve le "partner" column
         when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(colDoing, colDone));
         when(storyRepo.find(10L)).thenReturn(currentStory);
         when(columnRepo.find(doingId)).thenReturn(colDoing);
 
-        // Setup WIP existant : 1 dans DOING + 1 dans DONE = 2 (Limite atteinte)
         Story s1 = new Story(BOARD_ID, "S1", doingId);
         Story s2 = new Story(BOARD_ID, "S2", doneId);
         when(storyRepo.findAll()).thenReturn(List.of(s1, s2, currentStory));
@@ -292,7 +309,46 @@ public class StoryControllerTest {
                         .param("name", "Updated")
                         .param("column", String.valueOf(doingId)))
                 .andExpect(status().isOk())
-                .andExpect(model().attributeExists("error")); // Erreur car 2 + 1 (courante) > 2
+                .andExpect(model().attributeExists("error"));
+    }
+
+    @Test
+    @DisplayName("POST Edit: Split Column missing partner falls back to simple count")
+    void update_SplitColumn_PartnerMissing_FallsBackToSimpleCount() throws Exception {
+        long doingId = 50L;
+        BoardColumn colDoing = new BoardColumn(BOARD_ID, "Solo - DOING", 2, 2);
+        colDoing.setId(doingId);
+
+        Story currentStory = new Story(BOARD_ID, "S", 999L); currentStory.setId(10L);
+        when(storyRepo.find(10L)).thenReturn(currentStory);
+        when(columnRepo.find(doingId)).thenReturn(colDoing);
+        when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(colDoing));
+
+        Story s1 = new Story(BOARD_ID, "Existing", doingId);
+        when(storyRepo.findAll()).thenReturn(List.of(s1));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/10/edit")
+                        .param("name", "Updated")
+                        .param("column", String.valueOf(doingId)))
+                .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    @DisplayName("POST Edit: Split Column Partial Definition")
+    void update_SplitColumn_OnePartMissing_InLogic() throws Exception {
+        long doingId = 50L;
+        BoardColumn colDoing = new BoardColumn(BOARD_ID, "Solo - DOING", 2, 2);
+        colDoing.setId(doingId);
+
+        Story currentStory = new Story(BOARD_ID, "S", 999L); currentStory.setId(10L);
+        when(storyRepo.find(10L)).thenReturn(currentStory);
+        when(columnRepo.find(doingId)).thenReturn(colDoing);
+        when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(colDoing));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/10/edit")
+                        .param("name", "Updated")
+                        .param("column", String.valueOf(doingId)))
+                .andExpect(status().is3xxRedirection());
     }
 
     @Test
@@ -302,30 +358,46 @@ public class StoryControllerTest {
         long doneId = 61L;
         long swimlaneId = 1L;
 
-        BoardColumn colDoing = new BoardColumn(BOARD_ID, "Test - DOING", 2, 1); // Max 1
+        BoardColumn colDoing = new BoardColumn(BOARD_ID, "Test - DOING", 2, 1);
         colDoing.setId(doingId);
         BoardColumn colDone = new BoardColumn(BOARD_ID, "Test - DONE", 3, 0);
         colDone.setId(doneId);
 
-        Story sToMove = new Story(BOARD_ID, "Mover", 999L); // Vient d'ailleurs
+        Story sToMove = new Story(BOARD_ID, "Mover", 999L);
         sToMove.setId(100L);
         sToMove.setSwimlaneId(swimlaneId);
 
-        // Setup Listes
         when(storyRepo.find(100L)).thenReturn(sToMove);
         when(columnRepo.find(doingId)).thenReturn(colDoing);
-        // Le controller a besoin de scanner toutes les colonnes pour trouver le "DONE" associé
         when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(colDoing, colDone));
 
-        // Setup Stories existantes : 0 dans DOING, 1 dans DONE. Total = 1. Max = 1.
-        // Si on ajoute sToMove, on passe à 2 > 1.
         Story sExisting = new Story(BOARD_ID, "Blocker", doneId);
         sExisting.setSwimlaneId(swimlaneId);
         when(storyRepo.findAll()).thenReturn(List.of(sExisting, sToMove));
 
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/100/move")
                         .param("columnId", String.valueOf(doingId)))
-                .andExpect(status().isBadRequest()); // "Column is full"
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("POST Move: Split Column missing partner resets count to 0")
+    void move_SplitColumn_PartnerMissing_ResetsCount() throws Exception {
+        long doingId = 60L;
+        BoardColumn colDoing = new BoardColumn(BOARD_ID, "Solo - DOING", 2, 1);
+        colDoing.setId(doingId);
+
+        Story sToMove = new Story(BOARD_ID, "Mover", 999L);
+        sToMove.setId(100L);
+
+        when(storyRepo.find(100L)).thenReturn(sToMove);
+        when(columnRepo.find(doingId)).thenReturn(colDoing);
+        when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(colDoing));
+        when(storyRepo.findAll()).thenReturn(List.of(new Story(BOARD_ID, "Noise", doingId)));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/100/move")
+                        .param("columnId", String.valueOf(doingId)))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -335,29 +407,58 @@ public class StoryControllerTest {
         long doneId = 71L;
         long swimlaneId = 1L;
 
-        // Limite stricte de 1
         BoardColumn colDoing = new BoardColumn(BOARD_ID, "Feature - DOING", 2, 1);
         colDoing.setId(doingId);
         BoardColumn colDone = new BoardColumn(BOARD_ID, "Feature - DONE", 3, 0);
         colDone.setId(doneId);
 
-        // Story est DÉJÀ dans DOING (Id 70)
         Story sToMove = new Story(BOARD_ID, "Mover", doingId);
         sToMove.setId(100L);
         sToMove.setSwimlaneId(swimlaneId);
 
         when(storyRepo.find(100L)).thenReturn(sToMove);
-        when(columnRepo.find(doneId)).thenReturn(colDone); // On bouge vers DONE
+        when(columnRepo.find(doneId)).thenReturn(colDone);
         when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(colDoing, colDone));
-
-        // Le repo contient la story elle-même. Count combined = 1. Max = 1.
-        // Si la logique "isMovingWithinSameGroup" fonctionne, on n'ajoute pas +1.
-        // Sinon, 1 (existant) + 1 (move) = 2 > 1 => Erreur.
         when(storyRepo.findAll()).thenReturn(List.of(sToMove));
 
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/100/move")
-                        .param("columnId", String.valueOf(doneId))) // Vers DONE
+                        .param("columnId", String.valueOf(doneId)))
                 .andExpect(status().isOk());
+    }
+
+    // --- CORRECTION DU BUG ICI ---
+    @Test
+    @DisplayName("POST Move: Split Group BUT Different Swimlane -> Increments WIP")
+    void move_SplitGroup_ChangeSwimlane_IncrementsWip() throws Exception {
+        long doingId = 70L;
+        long doneId = 71L;
+        long oldSwimlane = 1L;
+        long newSwimlane = 2L;
+
+        // Limite à 1.
+        BoardColumn colDoing = new BoardColumn(BOARD_ID, "Feature - DOING", 2, 1);
+        colDoing.setId(doingId);
+        // FIX : On met une limite de 1 sur la colonne DONE aussi pour que le contrôleur accepte de vérifier le WIP
+        BoardColumn colDone = new BoardColumn(BOARD_ID, "Feature - DONE", 3, 1);
+        colDone.setId(doneId);
+
+        Story sToMove = new Story(BOARD_ID, "Mover", doingId);
+        sToMove.setId(100L);
+        sToMove.setSwimlaneId(oldSwimlane);
+
+        when(storyRepo.find(100L)).thenReturn(sToMove);
+        when(columnRepo.find(doneId)).thenReturn(colDone);
+        when(columnRepo.findByBoardId(BOARD_ID)).thenReturn(List.of(colDoing, colDone));
+
+        Story blocker = new Story(BOARD_ID, "Blocker", doneId);
+        blocker.setSwimlaneId(newSwimlane);
+
+        when(storyRepo.findAll()).thenReturn(List.of(blocker, sToMove));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/100/move")
+                        .param("columnId", String.valueOf(doneId))
+                        .param("swimlaneId", String.valueOf(newSwimlane)))
+                .andExpect(status().isBadRequest()); // Doit retourner 400
     }
 
     @Test
@@ -374,14 +475,8 @@ public class StoryControllerTest {
         when(storyRepo.find(100L)).thenReturn(s);
         when(columnRepo.find(colId)).thenReturn(new BoardColumn(BOARD_ID, "C", 1, 0));
 
-        // Simule une story existante dans la swimlane cible pour vérifier le calcul de position (max+1)
         Story existingInTarget = new Story(BOARD_ID, "Exist", colId, 5);
         existingInTarget.setSwimlaneId(newSwimlane);
-
-        // --- CORRECTION: Ne PAS retourner 's' ici ---
-        // Si on inclut 's' dans findAll(), le controller (qui a un bug mineur) la trouvera
-        // dans la boucle de décalage des anciennes stories, la décrémentera et la sauvegardera deux fois.
-        // En l'excluant ici, on teste uniquement le calcul de la nouvelle position (qui utilise existingInTarget).
         when(storyRepo.findAll()).thenReturn(List.of(existingInTarget));
 
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/100/move")
@@ -390,8 +485,26 @@ public class StoryControllerTest {
                 .andExpect(status().isOk());
 
         verify(storyRepo).persist(argThat(story ->
-                story.getSwimlaneId() == newSwimlane && story.getPosition() == 6 // 5 + 1
+                story.getSwimlaneId() == newSwimlane && story.getPosition() == 6
         ));
+    }
+
+    @Test
+    @DisplayName("POST Move: Null Swimlane param keeps existing swimlane")
+    void move_NullSwimlane_KeepsOldSwimlane() throws Exception {
+        long colId = 1L;
+        Story s = new Story(BOARD_ID, "S", colId);
+        s.setSwimlaneId(99L);
+        s.setId(100L);
+
+        when(storyRepo.find(100L)).thenReturn(s);
+        when(columnRepo.find(colId)).thenReturn(new BoardColumn(BOARD_ID, "C", 1, 0));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/100/move")
+                        .param("columnId", String.valueOf(colId)))
+                .andExpect(status().isOk());
+
+        verify(storyRepo).persist(argThat(story -> story.getSwimlaneId() == 99L));
     }
 
     @Test
@@ -399,7 +512,6 @@ public class StoryControllerTest {
     void update_TargetColumnNotFound_SkipsWipCheck() throws Exception {
         Story s = new Story(BOARD_ID, "Old", 5L); s.setId(10L);
         when(storyRepo.find(10L)).thenReturn(s);
-
         when(columnRepo.find(99L)).thenReturn(null);
 
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/10/edit")
@@ -444,6 +556,24 @@ public class StoryControllerTest {
     }
 
     @Test
+    @DisplayName("POST Update : Simple Column with WIP Check")
+    void update_SimpleColumn_WipCheck() throws Exception {
+        long targetId = 20L;
+        Story current = new Story(BOARD_ID, "S", 5L); current.setId(10L);
+        BoardColumn target = new BoardColumn(BOARD_ID, "Simple", 1, 10);
+        target.setId(targetId);
+
+        when(storyRepo.find(10L)).thenReturn(current);
+        when(columnRepo.find(targetId)).thenReturn(target);
+        when(storyRepo.findAll()).thenReturn(Collections.emptyList());
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/10/edit")
+                        .param("name", "New")
+                        .param("column", String.valueOf(targetId)))
+                .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
     @DisplayName("POST Update : Redirection si Story Null")
     void update_StoryNotFound() throws Exception {
         when(storyRepo.find(anyLong())).thenReturn(null);
@@ -476,7 +606,6 @@ public class StoryControllerTest {
                 .andExpect(status().isOk());
     }
 
-    // *** TEST ADAPTÉ AU BUG DU CONTROLLER ICI ***
     @Test
     @DisplayName("POST Move : Vers nouvelle colonne avec calcul Max Position")
     void move_ToDifferentColumn_CalculatesMaxPosition() throws Exception {
@@ -485,28 +614,18 @@ public class StoryControllerTest {
 
         Story sToMove = new Story(BOARD_ID, "MoveMe", oldColId, 0);
         sToMove.setId(100L);
-
-        // Utilisation du CONSTRUCTEUR avec position (4ème argument) pour être sûr de la valeur 5
         Story existingInTarget = new Story(BOARD_ID, "TargetStory", newColId, 5);
         existingInTarget.setId(200L);
 
         when(storyRepo.find(100L)).thenReturn(sToMove);
         when(columnRepo.find(newColId)).thenReturn(new BoardColumn(BOARD_ID, "TargetCol", 2, 0));
-
-        // On retourne la liste contenant la story cible pour que le calcul max() fonctionne
         when(storyRepo.findAll()).thenReturn(List.of(sToMove, existingInTarget));
 
         mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/100/move")
                         .param("columnId", String.valueOf(newColId)))
                 .andExpect(status().isOk());
 
-        // Comportement actuel du Controller :
-        // 1. Calcule position 6.
-        // 2. Décrémente à 5 (car la story est incluse dans le filtre de la boucle).
-        // 3. Persiste 2 fois (une fois dans la boucle, une fois à la fin).
         assertEquals(5, sToMove.getPosition());
-
-        // On vérifie que persist a été appelé 2 fois pour sToMove
         verify(storyRepo, times(2)).persist(sToMove);
     }
 
@@ -536,13 +655,12 @@ public class StoryControllerTest {
     }
 
     @Test
-    @DisplayName("POST Move : Reorder Up (avec Stories parasites)")
+    @DisplayName("POST Move : Reorder Up")
     void move_ReorderInsideColumn_MoveUp() throws Exception {
         long colId = 1L;
         Story s1 = new Story(BOARD_ID, "S1", colId, 1); s1.setId(101L);
         Story s2 = new Story(BOARD_ID, "S2", colId, 2); s2.setId(102L);
         Story s3 = new Story(BOARD_ID, "S3", colId, 3); s3.setId(103L);
-
         Story other = new Story(99L, "Other", 99L, 5); other.setId(999L);
 
         when(storyRepo.find(103L)).thenReturn(s3);
@@ -580,5 +698,36 @@ public class StoryControllerTest {
         verify(storyRepo, atLeastOnce()).persist(s1);
         verify(storyRepo, atLeastOnce()).persist(s2);
         verify(storyRepo, atLeastOnce()).persist(s3);
+    }
+
+    @Test
+    @DisplayName("POST Move : Same Position (No Action)")
+    void move_SamePosition_DoesNothing() throws Exception {
+        long colId = 1L;
+        Story s1 = new Story(BOARD_ID, "S1", colId, 1); s1.setId(101L);
+        when(storyRepo.find(101L)).thenReturn(s1);
+        when(columnRepo.find(colId)).thenReturn(new BoardColumn(BOARD_ID, "Col1", 1, 0));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/101/move")
+                        .param("columnId", String.valueOf(colId))
+                        .param("position", "1"))
+                .andExpect(status().isOk());
+
+        verify(storyRepo, times(1)).persist(s1);
+    }
+
+    @Test
+    @DisplayName("POST Move : Same Column, Null Position Param -> No Action")
+    void move_SameColumn_NullPosition_DoesNothing() throws Exception {
+        long colId = 1L;
+        Story s1 = new Story(BOARD_ID, "S1", colId, 1); s1.setId(101L);
+        when(storyRepo.find(101L)).thenReturn(s1);
+        when(columnRepo.find(colId)).thenReturn(new BoardColumn(BOARD_ID, "Col1", 1, 0));
+
+        mockMvc.perform(post("/boards/" + BOARD_ID + "/stories/101/move")
+                        .param("columnId", String.valueOf(colId)))
+                .andExpect(status().isOk());
+
+        verify(storyRepo, times(1)).persist(s1);
     }
 }
