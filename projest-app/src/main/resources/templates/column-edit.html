@@ -173,7 +173,7 @@
                        placeholder="e.g. To Do, In Progress, Done">
             </div>
 
-            <div class="form-group">
+            <div class="form-group" th:if="${!#strings.equalsIgnoreCase(column.name, 'BACKLOG') and !#strings.equalsIgnoreCase(column.name, 'DONE')}">
                 <label for="maxStories">Max Stories (WIP Limit, 0 for unlimited)</label>
                 <input type="number"
                        id="maxStories"

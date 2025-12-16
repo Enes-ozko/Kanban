@@ -370,7 +370,7 @@
 
                                 <div style="display: flex; align-items: center; gap: 4px;">
                                     <a th:href="@{'/boards/' + ${board.id} + '/columns/edit/' + ${column.id}}" class="btn-ghost" style="padding: 2px 7px; font-size: 13px;">Edit</a>
-                                    <form th:action="@{'/boards/' + ${board.id} + '/columns/' + ${column.id} + '/delete'}" method="post">
+                                    <form th:if="${!#strings.equalsIgnoreCase(column.name, 'BACKLOG') and !#strings.equalsIgnoreCase(column.name, 'DONE')}" th:action="@{'/boards/' + ${board.id} + '/columns/' + ${column.id} + '/delete'}" method="post">
                                         <button type="submit"
                                                 class="btn-delete-column"
                                                 title="Supprimer la colonne"
@@ -646,19 +646,14 @@
                 let maxWip = max;
                 let currentCount = 0;
                 let baseName = null;
-                let isTargetSplit = false;
-
-                // Détecter si nous sommes dans une colonne interne de split
-                if (targetColumnId.endsWith(' - DOING') || targetColumnId.endsWith(' - DONE')) {
-                    baseName = targetColumnId.replace(' - DOING', '').replace(' - DONE', '');
-                    isTargetSplit = true;
-                }
+                const groupContentCell = list.closest('.column-group-content');
+                const isTargetSplit = !!groupContentCell;
 
                 if (isTargetSplit) {
                     // C'est un groupe splité. On vérifie la limite totale (DOING + DONE)
 
                     // Trouver l'en-tête du groupe, peu importe si on a droppé dans DOING ou DONE.
-                    const targetCell = list.closest('.column-group-content').closest('.grid-cell');
+                    const targetCell = groupContentCell.closest('.grid-cell');
 
                     if (targetCell && targetCell.classList.contains('column-group-header')) {
                         // L'en-tête porte l'ID de la colonne DOING (columnId) et l'ID de la colonne DONE (doneColumnId)
@@ -669,35 +664,27 @@
                         maxWip = parseInt(targetCell.dataset.maxStories || 0);
 
                         if (maxWip > 0) {
-                            const targetRow = list.closest('.swimlane-row');
+                            // Compter toutes les cartes existantes dans le groupe sur TOUTES les swimlanes
+                            const doingCount = document.querySelectorAll(`.story-list[data-column-id="${doingColumnId}"] .story-card:not(.dragging)`).length;
+                            const doneCount = document.querySelectorAll(`.story-list[data-column-id="${doneColumnId}"] .story-card:not(.dragging)`).length;
+                            currentCount = doingCount + doneCount;
 
-                            if (targetRow) {
-                                // Compter toutes les cartes existantes dans le groupe, en ignorant la carte qui est DRAGGING
-                                // On utilise les ID numériques pour les sélecteurs
-                                const doingList = targetRow.querySelector(`.story-list[data-column-id="${doingColumnId}"][data-swimlane-id="${targetSwimlaneId}"]`);
-                                const doneList = targetRow.querySelector(`.story-list[data-column-id="${doneColumnId}"][data-swimlane-id="${targetSwimlaneId}"]`);
-
-                                if (doingList) currentCount += doingList.querySelectorAll('.story-card:not(.dragging)').length;
-                                if (doneList) currentCount += doneList.querySelectorAll('.story-card:not(.dragging)').length;
-
-                                // La carte vient de l'extérieur si son ID de colonne d'origine n'est ni le DOING ni le DONE du groupe
-                                const isComingFromOutsideGroup = !originalColumnId || (originalColumnId !== doingColumnId && originalColumnId !== doneColumnId);
-
-                                if (isComingFromOutsideGroup) {
-                                    currentCount += 1; // La carte entrante compte pour +1
-                                }
+                            // La carte entrante compte pour +1 seulement si elle vient d'une colonne en dehors du groupe
+                            const isComingFromOutsideGroup = !originalColumnId || (originalColumnId !== doingColumnId && originalColumnId !== doneColumnId);
+                            if (isComingFromOutsideGroup) {
+                                currentCount += 1;
                             }
                         }
                     }
                 } else {
                     // C'est une colonne simple (non splitée)
                     maxWip = max;
-                    // Current count est le nombre de cartes existantes SANS la carte qui arrive
-                    currentCount = list.querySelectorAll('.story-card:not(.dragging)').length;
+                    // Current count est le nombre de cartes existantes dans la colonne sur TOUTES les swimlanes
+                    currentCount = document.querySelectorAll(`.story-list[data-column-id="${targetColumnId}"] .story-card:not(.dragging)`).length;
 
-                    // Si on ne vient pas de la même cellule (déplacement vers une nouvelle colonne)
-                    if (!isSameCell) {
-                        currentCount += 1; // La carte entrante compte pour +1
+                    // La carte entrante compte pour +1 seulement si elle vient d'une autre colonne
+                    if (!originalColumnId || originalColumnId !== targetColumnId) {
+                        currentCount += 1;
                     }
                 }
                 // --- FIN LOGIQUE WIP ---

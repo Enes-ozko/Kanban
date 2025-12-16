@@ -243,7 +243,6 @@ public class StoryController {
 
             final boolean isTargetASplitSubColumn = targetColumn.getName().endsWith(" - DOING") || targetColumn.getName().endsWith(" - DONE");
 
-
             if (isTargetASplitSubColumn) {
                 // Cible : un des éléments d'un groupe splité. On compte le groupe entier.
                 final String baseName = targetColumn.getName().replace(" - DOING", "").replace(" - DONE", "");
@@ -263,15 +262,14 @@ public class StoryController {
                 final BoardColumn finalColumnDoing = columnDoing;
                 final BoardColumn finalColumnDone = columnDone;
 
-
                 if (maxWip > 0 && finalColumnDoing != null && finalColumnDone != null) {
-                    // Compter les stories dans le DOING et le DONE interne, pour la swimlane cible
+                    // Compter les stories dans le DOING et le DONE interne, pour TOUTES les swimlanes
                     final long storiesInDoing = repoFactory.getStoryRepo().findAll().stream()
-                            .filter(s -> s.getBoardId() == boardId && s.getColumnId() == finalColumnDoing.getId() && s.getSwimlaneId() == targetSwimlaneId)
+                            .filter(s -> s.getBoardId() == boardId && s.getColumnId() == finalColumnDoing.getId())
                             .count();
 
                     final long storiesInDone = repoFactory.getStoryRepo().findAll().stream()
-                            .filter(s -> s.getBoardId() == boardId && s.getColumnId() == finalColumnDone.getId() && s.getSwimlaneId() == targetSwimlaneId)
+                            .filter(s -> s.getBoardId() == boardId && s.getColumnId() == finalColumnDone.getId())
                             .count();
 
                     count = storiesInDoing + storiesInDone;
@@ -282,7 +280,7 @@ public class StoryController {
             } else {
                 // Colonne simple (non splitée)
                 count = repoFactory.getStoryRepo().findAll().stream()
-                        .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId && s.getSwimlaneId() == targetSwimlaneId)
+                        .filter(s -> s.getBoardId() == boardId && s.getColumnId() == columnId)
                         .count();
             }
 
@@ -290,18 +288,20 @@ public class StoryController {
             final BoardColumn finalColumnDoing = columnDoing;
             final BoardColumn finalColumnDone = columnDone;
 
-            final boolean isMovingToDifferentCell = (oldColumnId != columnId || story.getSwimlaneId() != targetSwimlaneId);
+            if (isTargetASplitSubColumn) {
+                final boolean hasGroupColumns = (finalColumnDoing != null && finalColumnDone != null);
+                final boolean wasInGroup = hasGroupColumns &&
+                        (oldColumnId == finalColumnDoing.getId() || oldColumnId == finalColumnDone.getId());
+                final boolean isInGroupNow = hasGroupColumns &&
+                        (columnId == finalColumnDoing.getId() || columnId == finalColumnDone.getId());
 
-            if (isMovingToDifferentCell) {
-
-                // Cas 1: Mouvement à l'intérieur du MÊME groupe splité (DOING <-> DONE)
-                boolean isMovingWithinSameGroup = (finalColumnDoing != null && finalColumnDone != null) &&
-                        (oldColumnId == finalColumnDoing.getId() || oldColumnId == finalColumnDone.getId()) &&
-                        (columnId == finalColumnDoing.getId() || columnId == finalColumnDone.getId()) &&
-                        (story.getSwimlaneId() == targetSwimlaneId); // Maintien de la swimlane
-
-                if (!isMovingWithinSameGroup) {
-                    // Cas 2: Arrivée d'une story depuis l'extérieur (BACKLOG -> DOING) ou changement de swimlane
+                // On ajoute +1 uniquement si la story ENTRE dans le groupe depuis l'extérieur.
+                if (!wasInGroup && isInGroupNow) {
+                    count++;
+                }
+            } else {
+                // Colonne simple: +1 uniquement si la story ENTRE dans la colonne depuis une autre colonne.
+                if (oldColumnId != columnId) {
                     count++;
                 }
             }
