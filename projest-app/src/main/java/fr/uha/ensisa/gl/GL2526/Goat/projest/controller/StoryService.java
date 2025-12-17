@@ -90,7 +90,6 @@ public class StoryService {
         repoFactory.getStoryRepo().persist(story);
     }
 
-    // --- Private Helpers ---
 
     private void ensureColumnsExist(long boardId) {
         Collection<BoardColumn> columnsCollection = repoFactory.getBoardColumnRepo().findByBoardId(boardId);
@@ -136,6 +135,10 @@ public class StoryService {
         }
     }
 
+    // Dans StoryService.java
+
+    // ... (Le début du fichier reste identique)
+
     private void checkWipLimitForMove(long boardId, long targetColumnId, long oldColumnId, long oldSwimlaneId, long targetSwimlaneId) {
         BoardColumn targetColumn = repoFactory.getBoardColumnRepo().find(targetColumnId);
 
@@ -152,20 +155,22 @@ public class StoryService {
 
         long count;
         if (isDoOrDone) {
-            count = countSplitColumnStories(boardId, targetColumn, targetSwimlaneId);
+            // MODIFICATION : On ne passe plus targetSwimlaneId, on compte globalement
+            count = countSplitColumnStories(boardId, targetColumn);
         } else {
-            count = countStoriesInColumnAndSwimlane(boardId, targetColumnId, targetSwimlaneId);
+            // MODIFICATION : On utilise countStoriesInColumn (global) au lieu de countStoriesInColumnAndSwimlane
+            count = countStoriesInColumn(boardId, targetColumnId);
         }
 
         boolean isComingFromOutside = true;
 
         if (oldColumnId == targetColumnId) {
-            if (oldSwimlaneId == targetSwimlaneId) {
-                isComingFromOutside = false;
-            }
+            // MODIFICATION : Si on est dans la même colonne, peu importe la swimlane, on n'est pas "nouveau"
+            isComingFromOutside = false;
         }
 
         if (isComingFromOutside) {
+            // MODIFICATION : On ne vérifie plus la swimlane à l'intérieur de cette méthode
             if (isMovingWithinSameSplitGroup(boardId, targetColumn, oldColumnId, oldSwimlaneId, targetSwimlaneId)) {
                 isComingFromOutside = false;
             }
@@ -180,40 +185,42 @@ public class StoryService {
         }
     }
 
-    private long countSplitColumnStories(long boardId, BoardColumn targetColumn, long targetSwimlaneId) {
+    // MODIFICATION : Signature changée (suppression de targetSwimlaneId)
+    private long countSplitColumnStories(long boardId, BoardColumn targetColumn) {
         final String baseName = targetColumn.getName().replace(" - DOING", "").replace(" - DONE", "");
         BoardColumn columnDoing = findColumnByName(boardId, baseName + " - DOING");
         BoardColumn columnDone = findColumnByName(boardId, baseName + " - DONE");
 
         long count = 0;
         if (columnDoing != null) {
-            count += countStoriesInColumnAndSwimlane(boardId, columnDoing.getId(), targetSwimlaneId);
+            // MODIFICATION : Utilisation de countStoriesInColumn
+            count += countStoriesInColumn(boardId, columnDoing.getId());
         }
         if (columnDone != null) {
-            count += countStoriesInColumnAndSwimlane(boardId, columnDone.getId(), targetSwimlaneId);
+            // MODIFICATION : Utilisation de countStoriesInColumn
+            count += countStoriesInColumn(boardId, columnDone.getId());
         }
         return count;
     }
 
     private boolean isMovingWithinSameSplitGroup(long boardId, BoardColumn targetColumn, long oldColumnId, long oldSwimlaneId, long targetSwimlaneId) {
-        if (oldSwimlaneId != targetSwimlaneId) return false;
+        // MODIFICATION : On a supprimé la ligne : if (oldSwimlaneId != targetSwimlaneId) return false;
+        // Car si la limite est globale, passer de "Doing (Lane A)" à "Done (Lane B)" reste dans le même groupe de limite.
 
-        // Vérification rapide des suffixes
         boolean isDoing = targetColumn.getName().endsWith(" - DOING");
         boolean isDone = targetColumn.getName().endsWith(" - DONE");
         if (!isDoing && !isDone) return false;
 
-        // Récupération des colonnes paires
         final String baseName = targetColumn.getName().replace(" - DOING", "").replace(" - DONE", "");
         BoardColumn columnDoing = findColumnByName(boardId, baseName + " - DOING");
         BoardColumn columnDone = findColumnByName(boardId, baseName + " - DONE");
 
-        // Si l'une des colonnes manque (cas d'erreur de config), on ne considère pas ça comme un groupe valide
         if (columnDoing == null || columnDone == null) return false;
 
-        // Vérifie si l'ancienne colonne faisait partie du même groupe
         return (oldColumnId == columnDoing.getId()) || (oldColumnId == columnDone.getId());
     }
+
+    // ... (Le reste du fichier reste identique)
 
     // Dans StoryService.java
 
@@ -304,7 +311,7 @@ public class StoryService {
         return count;
     }
 
-    private long countStoriesInColumnAndSwimlane(long boardId, long columnId, long swimlaneId) {
+    long countStoriesInColumnAndSwimlane(long boardId, long columnId, long swimlaneId) {
         long count = 0;
         for (Story s : repoFactory.getStoryRepo().findAll()) {
             if (s.getBoardId() != boardId) continue;

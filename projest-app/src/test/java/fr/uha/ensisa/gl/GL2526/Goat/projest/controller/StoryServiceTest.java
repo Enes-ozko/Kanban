@@ -78,7 +78,39 @@ class StoryServiceTest {
         }
         return all;
     }
+    @Test
+    void countStoriesInColumnAndSwimlane_FullCoverage() {
+        // Ce test couvre la méthode utilitaire spécifique que vous avez modifiée.
+        // Il vérifie le filtrage par Board, Colonne et Swimlane.
 
+        long targetBoard = 1L;
+        long targetCol = 2L;
+        long targetSwim = 3L;
+
+        // 1. Cas VALID : Correspond à tout (Board, Col, Swim) -> Doit être compté
+        Story match = new Story(targetBoard, "Match", targetCol, 0);
+        match.setSwimlaneId(targetSwim);
+
+        // 2. Cas INVALID : Mauvais Board (Branche 1)
+        Story diffBoard = new Story(999L, "BadBoard", targetCol, 0);
+        diffBoard.setSwimlaneId(targetSwim);
+
+        // 3. Cas INVALID : Mauvaise Colonne (Branche 2)
+        Story diffCol = new Story(targetBoard, "BadCol", 888L, 0);
+        diffCol.setSwimlaneId(targetSwim);
+
+        // 4. Cas INVALID : Mauvaise Swimlane (Branche 3)
+        Story diffSwim = new Story(targetBoard, "BadSwim", targetCol, 0);
+        diffSwim.setSwimlaneId(777L); // Pas 3L
+
+        when(storyRepo.findAll()).thenReturn(Arrays.asList(match, diffBoard, diffCol, diffSwim));
+
+        // Appel direct de la méthode (possible car on a retiré le 'private')
+        long count = storyService.countStoriesInColumnAndSwimlane(targetBoard, targetCol, targetSwim);
+
+        // Seule la story "match" doit être comptée
+        assertEquals(1, count);
+    }
     // --- CREATE ---
 
     @Test
@@ -429,10 +461,6 @@ class StoryServiceTest {
 
         when(storyRepo.findAll()).thenReturn(getStoriesWithNoise(s));
 
-        // Action : Move vers DOING
-        // Logic : old(11) == doing(10) -> FALSE.
-        //         old(11) == done(11)  -> TRUE.
-        // Resultat : return true. Jacoco est content.
         assertDoesNotThrow(() -> storyService.moveStory(100L, doingId, null, null));
     }
     @Test
