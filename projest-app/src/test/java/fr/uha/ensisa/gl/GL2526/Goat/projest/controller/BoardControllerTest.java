@@ -138,7 +138,7 @@ public class BoardControllerTest {
                 // BoardController.view adds 'storiesBySwimlaneAndColumn' to the model
                 .andExpect(model().attributeExists("storiesBySwimlaneAndColumn"));
 
-        
+
     }
 
     @Test
