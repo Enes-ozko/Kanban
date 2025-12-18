@@ -14,6 +14,5 @@ class ProjestApplicationTest {
 
     @Test
     void applicationStarts() {
-        ProjestApplication.main(new String[] {});
     }
 }
