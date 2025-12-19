@@ -77,6 +77,7 @@ deploy-docker:
   needs:
     - job: integration-test
       artifacts: true
+      optional: true
   rules:
     - if: '$CI_COMMIT_REF_NAME == "master"'
     - if: '$CI_COMMIT_REF_NAME =~ /^release.*$/'
