@@ -30,7 +30,7 @@ public class SwimlaneController {
             @RequestParam("name") String name) {
 
         if (name == null || name.isBlank()) {
-            return new RedirectView("/boards/" + boardId);
+            return new RedirectView("/boards/" + boardId, true);
         }
 
         Collection<Swimlane> existingSwimlanes = repoFactory.getSwimlaneRepo().findByBoardId(boardId);
@@ -52,7 +52,7 @@ public class SwimlaneController {
         Swimlane newSwimlane = new Swimlane(boardId, name.trim(), newPosition);
         repoFactory.getSwimlaneRepo().persist(newSwimlane);
 
-        return new RedirectView("/boards/" + boardId);
+        return new RedirectView("/boards/" + boardId, true);
     }
 
     @GetMapping("/edit/{swimlaneId}")
@@ -81,13 +81,13 @@ public class SwimlaneController {
         Swimlane swimlaneToMove = repoFactory.getSwimlaneRepo().find(swimlaneId);
 
         if (swimlaneToMove == null || swimlaneToMove.getBoardId() != boardId) {
-            return new RedirectView("/boards/" + boardId);
+            return new RedirectView("/boards/" + boardId, true);
         }
 
         int oldPosition = swimlaneToMove.getPosition();
 
         if (oldPosition == newPosition) {
-            return new RedirectView("/boards/" + boardId);
+            return new RedirectView("/boards/" + boardId, true);
         }
 
         Collection<Swimlane> allSwimlanes = repoFactory.getSwimlaneRepo().findByBoardId(boardId);
@@ -113,7 +113,7 @@ public class SwimlaneController {
         swimlaneToMove.setPosition(finalNewPosition);
         repoFactory.getSwimlaneRepo().persist(swimlaneToMove);
 
-        return new RedirectView("/boards/" + boardId);
+        return new RedirectView("/boards/" + boardId, true);
     }
 
     @PostMapping("/{swimlaneId}/delete")
@@ -165,16 +165,16 @@ public class SwimlaneController {
         Swimlane swimlaneToEdit = repoFactory.getSwimlaneRepo().find(swimlaneId);
 
         if (swimlaneToEdit == null || swimlaneToEdit.getBoardId() != boardId) {
-            return new RedirectView("/boards/" + boardId);
+            return new RedirectView("/boards/" + boardId, true);
         }
 
         if (newName == null || newName.isBlank()) {
-            return new RedirectView("/boards/" + boardId);
+            return new RedirectView("/boards/" + boardId, true);
         }
 
         swimlaneToEdit.setName(newName.trim());
         repoFactory.getSwimlaneRepo().persist(swimlaneToEdit);
 
-        return new RedirectView("/boards/" + boardId);
+        return new RedirectView("/boards/" + boardId, true);
     }
 }
