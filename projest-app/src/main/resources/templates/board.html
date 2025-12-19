@@ -514,6 +514,7 @@
 
         // 1. Déclarations (doivent être au début)
         const boardId = document.body.dataset.boardId;
+        const basePath = /*[[@{/}]]*/ '/';
         const errorToast = document.getElementById("errorToast");
 
         // 2. Injection du message Flash de Spring/Thymeleaf
@@ -721,7 +722,7 @@
                         params.position = newPosition;
                     }
 
-                    fetch(`/boards/${boardId}/stories/${draggedStoryId}/move`, {
+                    fetch(`${basePath}boards/${boardId}/stories/${draggedStoryId}/move`, {
                         method: 'POST',
                         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
                         body: new URLSearchParams(params)
@@ -855,7 +856,7 @@
                 const newPosition = headerOrder.indexOf(draggedColumnId) + 1;
 
                 if (newPosition > 0) {
-                    fetch(`/boards/${boardId}/columns/${draggedColumnId}/move`, {
+                    fetch(`${basePath}boards/${boardId}/columns/${draggedColumnId}/move`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                         body: new URLSearchParams({ newPosition })
@@ -937,7 +938,7 @@
                 const newPosition = order.indexOf(draggedSwimlaneId) + 1;
 
                 if (newPosition > 0) {
-                    fetch(`/boards/${boardId}/swimlanes/${draggedSwimlaneId}/move`, {
+                    fetch(`${basePath}boards/${boardId}/swimlanes/${draggedSwimlaneId}/move`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                         body: new URLSearchParams({ newPosition })
